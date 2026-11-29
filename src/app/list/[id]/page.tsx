@@ -8,6 +8,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { getListForView } from "@/lib/lists";
 import { ListDetailClient } from "./ListDetailClient";
+import { EditListForm } from "./EditListForm";
 import styles from "./list.module.css";
 import { usernameToPath } from "@/lib/routeParams";
 import { JsonLd } from "@/components/JsonLd";
@@ -153,6 +154,17 @@ export default async function ListDetailPage({
         <div className={styles.header}>
           <h1 className={styles.title}>{list.title}</h1>
           <div className={styles.byline}>by {list.ownerName}</div>
+          {/* Owner only. The URL does not move when the title changes — the
+              slug is permanent, which is what makes a title safe to improve. */}
+          {isOwner && (
+            <div style={{ marginTop: 14 }}>
+              <EditListForm
+                listId={list.id}
+                initialTitle={list.title}
+                initialDescription={list.description}
+              />
+            </div>
+          )}
         </div>
 
         {/* Filter on the left, add bar centred — the same arrangement as the

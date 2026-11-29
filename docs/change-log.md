@@ -71,6 +71,46 @@ rejected. This is the part that saves the most time later.
 
 ## Entries
 
+### 2026-11-29 — Editing a list's title and description
+
+- **Branch:** `main`
+- **Requested by:** Sasha, straight after the slug work — the description is
+  the only prose on a list page a search engine can read, and until now it
+  could only be set at creation. Improving it meant rebuilding the list at a
+  new URL.
+- **Status:** Complete. Ownership and slug stability are tested against a real
+  database; **the form has not been seen rendered** — it only appears for a
+  signed-in owner, and this container has no Supabase session.
+
+**`PATCH /api/lists`**, taking `listId` and either field. The `userId` sits in
+the `where` of an `updateMany`, so a forged `listId` updates nothing rather
+than somebody else's list, and `isWatchlist: false` keeps Next listening out of
+it. Ordinary `guardWrite` bucket, not the small `lists-create` one: an edit is
+a single UPDATE with none of the Apple lookups that make creation expensive —
+which is what that bucket's own comment already said it was for.
+
+**The slug does not move when the title changes.** This is the payoff of
+minting it once: a title can be rewritten as often as it likes — in the
+heading, the `<title>` tag and the structured data — without breaking a single
+link. Deriving the URL from the title on every read would have made every
+rename a broken link.
+
+**`revalidatePath` on both the real and the `/cached` path.** The signed-out
+copy is cached for five minutes, so without it an owner would be told their fix
+was live while every visitor, and every crawler, still saw the old text — which
+defeats the entire reason for editing the description.
+
+**Verified** against a scratch Postgres: another user's PATCH updates nothing,
+the watchlist is excluded, the description saves and reads back, a rename keeps
+the slug *and* the old URL serves the new title, and a description can be
+cleared again.
+
+**Not from a Figma frame** — there is none. The fields are
+`createList.module.css`'s, copied so the two read as one feature, and the
+buttons use the documented tokens. Worth a look.
+
+---
+
 ### 2026-11-29 — Readable URLs for lists
 
 - **Branch:** `main`
