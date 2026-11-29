@@ -148,10 +148,28 @@ rules that a typecheck cannot catch:
 `loadFriendsActivity` is exported for this: the public wrappers resolve the
 viewer through `getCurrentUser`, so they return `[]` in a harness.
 
-**Not verified: anything rendered.** Show and episode pages need
-`itunes.apple.com`, which this container cannot reach, so neither strip has been
-seen on screen — and there is no data to render them with anyway until two
-accounts follow each other and rate something.
+**Hovering a face names the person** (added the same day, on Sasha's ask). The
+site's existing tooltip — the one the ratings bars and the diary calendar use —
+copied from `profile.module.css` into the two podcast stylesheets rather than
+drawn fresh, so a hover looks the same everywhere. The native `title` attribute
+it replaces was a one-second delay and unstyled; `alt` still carries the name
+for screen readers.
+
+**Verified on screen, finally.** The profile page needs no Apple data, so a
+scratch Postgres with three mutual friends and one `next dev` was enough to see
+it: three avatars under "Your Friends", and hovering the second shows "Clark
+Ma" in the dark pill at full opacity. Screenshot in the session.
+
+**Known, not fixed:** the tooltip sits above the avatar, so on the profile it
+overlaps the "Your Friends" heading while hovering — the row sits close under
+it. That is how the site's tooltip already behaves elsewhere, and moving it is
+a design call. Raised rather than changed.
+
+**Still not verified: the show and episode strips.** Those pages need
+`itunes.apple.com`, which this container cannot reach, so neither has been seen
+on screen — though both use markup and CSS copied verbatim from what was
+checked. And there is no data to render them with until two accounts follow
+each other and rate something.
 
 ---
 

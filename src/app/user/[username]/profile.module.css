@@ -711,3 +711,11 @@ a.distRow:hover .distName {
 .btnFriends:disabled:hover {
   opacity: 0.5;
 }
+
+/* The friend avatars are links, and a link is inline by default — the tooltip
+   above needs a block box to centre itself against. Scoped to the row rather
+   than added to `.tooltipWrap`, which the distribution bars also use inside a
+   flex layout that sets its own display. */
+.friendsRow .tooltipWrap {
+  display: block;
+}

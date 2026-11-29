@@ -638,7 +638,7 @@ export default async function ProfilePage({ params }: { params: Promise<{ userna
                 {friends.map((f) => (
                   <Link
                     href={`/user/${usernameToPath(f.username)}`}
-                    title={f.displayName}
+                    className={styles.tooltipWrap}
                     key={f.userId}
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -649,6 +649,7 @@ export default async function ProfilePage({ params }: { params: Promise<{ userna
                       src={f.avatarUrl}
                       alt={f.displayName}
                     />
+                    <span className={styles.tooltip}>{f.displayName}</span>
                   </Link>
                 ))}
               </div>

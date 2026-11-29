@@ -720,3 +720,33 @@
 .friendReadReview:hover {
   color: var(--text);
 }
+
+/* ── HOVER NAME ──
+   The site's existing tooltip, copied from profile.module.css (the ratings
+   bars and the diary calendar already use it) rather than drawn fresh, so a
+   hover looks the same everywhere. */
+.tooltipWrap {
+  position: relative;
+  display: block;
+}
+.tooltip {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  background: #1a1a1a;
+  color: #fff;
+  font-size: 12px;
+  font-family: Georgia, serif;
+  padding: 6px 10px;
+  border-radius: 5px;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+  z-index: 50;
+}
+.tooltipWrap:hover .tooltip,
+.tooltipWrap:focus-visible .tooltip {
+  opacity: 1;
+}

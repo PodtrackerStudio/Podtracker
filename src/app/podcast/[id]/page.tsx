@@ -321,7 +321,10 @@ export default async function PodcastPage({ params }: { params: Promise<{ id: st
                 <div className={styles.friendsActivityGrid}>
                   {friendsActivity.map((f) => (
                     <div className={styles.friendActivityItem} key={f.userId}>
-                      <Link href={`/user/${encodeURIComponent(f.username)}`} title={f.displayName}>
+                      <Link
+                        href={`/user/${usernameToPath(f.username)}`}
+                        className={styles.tooltipWrap}
+                      >
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           loading="lazy"
@@ -330,6 +333,7 @@ export default async function PodcastPage({ params }: { params: Promise<{ id: st
                           src={f.avatarUrl}
                           alt={f.displayName}
                         />
+                        <span className={styles.tooltip}>{f.displayName}</span>
                       </Link>
                       <span className={`${styles.friendRatingTag} ${styles[f.tierClass]}`}>
                         {f.tierLabel}
