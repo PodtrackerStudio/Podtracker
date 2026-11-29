@@ -95,13 +95,20 @@ export type ListView = {
   ownerId: string;
   ownerUsername: string;
   ownerName: string;
+  /** Null only for a watchlist, which has no page of its own. */
+  slug: string | null;
   items: ListItemView[];
 };
 
 /** One user-made list with everything `/list/[id]` renders. */
-export async function getListForView(id: string): Promise<ListView | null> {
-  const list = await db.list.findUnique({
-    where: { id },
+/**
+ * Takes a slug or an id. Both resolve, forever: the slug is the address we
+ * advertise, and the id is what every link shared before slugs existed still
+ * uses. The page permanently redirects one to the other.
+ */
+export async function getListForView(idOrSlug: string): Promise<ListView | null> {
+  const list = await db.list.findFirst({
+    where: { OR: [{ id: idOrSlug }, { slug: idOrSlug }] },
     include: {
       user: { select: { id: true, username: true, displayName: true } },
       items: {
@@ -114,6 +121,7 @@ export async function getListForView(id: string): Promise<ListView | null> {
 
   return {
     id: list.id,
+    slug: list.slug,
     title: list.title,
     description: list.description,
     isRanked: list.isRanked,

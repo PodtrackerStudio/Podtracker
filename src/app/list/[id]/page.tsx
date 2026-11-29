@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { notFound, redirect } from "next/navigation";
+import { notFound, redirect, permanentRedirect } from "next/navigation";
 import { SiteNav } from "@/components/SiteNav";
 import { SiteFooter } from "@/components/SiteFooter";
 import { AddPodcastsBar } from "@/components/AddPodcastsBar";
@@ -11,6 +11,7 @@ import { ListDetailClient } from "./ListDetailClient";
 import styles from "./list.module.css";
 import { usernameToPath } from "@/lib/routeParams";
 import { JsonLd } from "@/components/JsonLd";
+import { listPath } from "@/lib/listSlug";
 import { staticSiteOrigin } from "@/lib/siteUrl";
 
 /**
@@ -65,8 +66,10 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   return {
     title: list.title,
     description,
-    alternates: { canonical: `/list/${id}` },
-    openGraph: { type: "article", title: list.title, description, url: `/list/${id}` },
+    // Always the slug, whichever spelling was requested — the point of a
+    // canonical is that both URLs credit one page.
+    alternates: { canonical: listPath(list) },
+    openGraph: { type: "article", title: list.title, description, url: listPath(list) },
   };
 }
 
@@ -86,6 +89,13 @@ export default async function ListDetailPage({
   // Next listening is a List too (isWatchlist). It has its own page — land
   // there rather than rendering it as a list the user curated.
   if (list.isWatchlist) redirect(`/user/${usernameToPath(list.ownerUsername)}/next-listening`);
+
+  // Reached by id, but this list has a readable URL: send them there for good.
+  // 308 rather than 307, because this is permanent and a temporary redirect
+  // asks search engines to keep crediting the id — which is the whole thing
+  // the slug exists to stop. Every link shared before slugs existed lands
+  // here and still works.
+  if (id !== list.slug && list.slug) permanentRedirect(listPath(list));
 
   const viewer = await getCurrentUser();
   const isOwner = viewer?.id === list.ownerId;
@@ -120,7 +130,7 @@ export default async function ListDetailPage({
     "@type": "ItemList",
     name: list.title,
     description: listDescription(list),
-    url: `${origin}/list/${list.id}`,
+    url: `${origin}${listPath(list)}`,
     numberOfItems: list.items.length,
     // Only claimed for a ranked list. An unordered list that says it is
     // ordered is worse than one that says nothing.

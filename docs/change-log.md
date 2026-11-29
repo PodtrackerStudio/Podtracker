@@ -71,6 +71,89 @@ rejected. This is the part that saves the most time later.
 
 ## Entries
 
+### 2026-11-29 — Readable URLs for lists
+
+- **Branch:** `main`
+- **Requested by:** Sasha, after the SEO audit: `/list/cmx28xcw0000c08jx73y5d3t5`
+  carries none of the words anybody searches for, and nobody links to or trusts
+  a URL made of random characters.
+- **Status:** Complete and verified against a production build.
+  **⚠ The migration must be applied BEFORE this deploys** — see below.
+
+**The shape**
+
+`List.slug`, unique and nullable, minted once from the title at creation.
+`/list/<slug>` is the address advertised everywhere; `/list/<id>` still
+resolves and **308s** to the slug, so every link shared before today keeps
+working and hands its credit to the canonical URL. A 307 would ask search
+engines to keep crediting the id, which is the thing the slug exists to stop.
+
+**A slug never changes.** There is no way to rename a list in the app, so it
+cannot go stale. If renaming is ever added, the slug must not follow the new
+title: a changed URL is a broken link everywhere it was shared.
+
+Null for a watchlist, which has no page of its own — its URL redirects to the
+owner's profile. Postgres allows any number of NULLs under a unique index.
+
+**Two slug generators that must agree**
+
+The migration backfills existing lists in SQL; `listSlug.ts` slugs everything
+created afterwards. They have to produce the same answer for the same title,
+and getting there took two rounds of the tests catching real divergence:
+
+- SQL gave `caf-cr-me-na-ve` where TypeScript folded accents to
+  `cafe-creme-naive` → added a `translate()` of the Latin-1 accents to the
+  migration.
+- Then the reverse: NFKD does **not** decompose `æ`, `œ`, `ß`, `ø` or `đ`,
+  because each is its own letter rather than an accented form of one. So
+  TypeScript gave `bjork-uvre-stra-e` where SQL gave `bjork-oeuvre-strasse` →
+  added an explicit `LIGATURES` table.
+
+Both now agree on every awkward title tested. The two lists are cross-referenced
+in comments; **changing one without the other means the same title gets two
+different URLs depending on when it was created.**
+
+**`create` is a reserved slug.** `/list/create` is a real page, and a list
+slugged `create` would be unreachable behind it. `slugify` rewrites the
+reserved names to `create-list` and so on. The proxy needed the same exclusion
+— adding `/list/<segment>` to `CACHEABLE` had rewritten `/list/create` into the
+cached list route; `(?!create$|new$|edit$|index$)` keeps it out. Spelled out
+rather than imported, because `listSlug.ts` pulls in the database client, which
+must not reach the proxy bundle.
+
+**`listPath(list)` takes a required `slug`**, not an optional one. Optional let
+a caller that forgot to select the column typecheck cleanly and quietly emit id
+URLs — which is exactly the failure it exists to prevent. Making it required
+immediately caught the create route, whose `select` returned only `id`.
+
+**Verified against `next build && next start`**, which is the only way these
+routes tell the truth — `next dev` reported 200 for a redirect *and* for a
+missing list, both wrong:
+
+- `/list/l1` → **308** → `/list/the-best-joe-rogan-podcast-episodes`
+- The slug, a numbered duplicate, and an accented slug all 200
+- A nonexistent slug 404s
+- `x-nextjs-cache: HIT`, `s-maxage=300` on the slug URL
+- Unit tests: slugify matches the SQL backfill on every awkward title, caps at
+  60 without a trailing hyphen, reserves the route names; `uniqueListSlug`
+  numbers past taken slugs; `listPath` falls back to the id.
+
+**Ruled out, not a regression:** `/list/create` 404s in a production build in
+this container — but it does so on an unmodified checkout too (confirmed by
+stashing and rebuilding). It is an artifact of the fake Supabase credentials
+here, since the page prerenders a `redirect("/login")`.
+
+**Applying it**
+
+`prisma migrate deploy`, or `docs/apply-list-slug-by-hand.sql` for the SQL
+Editor, which carries the migration plus its `_prisma_migrations` row with the
+real checksum.
+
+**This must happen before the code deploys.** The app selects `List.slug`;
+without the column, every list page, the sitemap and list creation fail.
+
+---
+
 ### 2026-11-29 — SEO for list pages: structured data, a title that leads with the list, and the crawler's copy
 
 - **Branch:** `main`

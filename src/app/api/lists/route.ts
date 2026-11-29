@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { uniqueListSlug, listPath } from "@/lib/listSlug";
 import { getCurrentUser } from "@/lib/auth";
 import { ensurePodcast, ensureEpisode } from "@/lib/ensureRecords";
 import { avatarSrc } from "@/lib/avatar";
@@ -145,14 +146,18 @@ export async function POST(request: Request) {
       data: {
         userId: user.id,
         title,
+        // The readable URL, minted once from the title. See listSlug.ts.
+        slug: await uniqueListSlug(title),
         description: description || null,
         isRanked,
         items: { create: targets.map((target, i) => ({ position: i + 1, ...target })) },
       },
-      select: { id: true },
+      select: { id: true, slug: true },
     });
 
-    return NextResponse.json({ ok: true, id: list.id });
+    // `path` so the form lands on the readable URL rather than the id, which
+    // would only redirect. `id` stays for anything already reading it.
+    return NextResponse.json({ ok: true, id: list.id, path: listPath(list) });
   } catch {
     return NextResponse.json({ error: "Could not create that list." }, { status: 502 });
   }
