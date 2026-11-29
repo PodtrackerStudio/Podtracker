@@ -669,3 +669,54 @@
   font-weight: 700;
   color: var(--text);
 }
+
+/* ── FRIENDS' ACTIVITY ──
+   The same strip as the show page, so the values below are copied verbatim
+   from podcast.module.css rather than re-chosen: one frame, one look. If the
+   show page's version changes, change this with it. */
+.friendsActivityGrid {
+  display: flex;
+  gap: 28px;
+  flex-wrap: wrap;
+}
+.friendActivityItem {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+.friendActivityAvatar {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: #ccc;
+  display: block;
+}
+.friendRatingTag {
+  font-size: 11px;
+  font-weight: 700;
+}
+.friendRatingTag.highly {
+  color: var(--highly-recommend);
+}
+.friendRatingTag.recommend {
+  color: var(--recommend);
+}
+.friendRatingTag.ok {
+  color: var(--ok);
+}
+.friendRatingTag.dont {
+  color: var(--dont);
+}
+.friendRatingTag.didnt {
+  color: var(--didnt-finish);
+}
+.friendReadReview {
+  font-size: 11px;
+  color: var(--text-muted);
+  text-decoration: none;
+}
+.friendReadReview:hover {
+  color: var(--text);
+}

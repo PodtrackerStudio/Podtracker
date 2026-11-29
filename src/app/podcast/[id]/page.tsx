@@ -16,6 +16,7 @@ import { getPodcastCommunityStats, formatCount } from "@/lib/podcastStats";
 import { getPodcastRatingSummary } from "@/lib/ratingSummary";
 import { countRatedEpisodes } from "@/lib/topRatedEpisodes";
 import { getPodcastReviews } from "@/lib/subjectReviews";
+import { getPodcastFriendsActivity } from "@/lib/friendsActivity";
 import { usernameToPath } from "@/lib/routeParams";
 import { aggregateRatingSchema } from "@/lib/ratingScale";
 import { tierFromScore } from "@/lib/ratingTier";
@@ -28,12 +29,9 @@ import { artworkAt } from "@/lib/artwork";
 // invented ratings — is gone as of 2026-10-03. Both numbers come from
 // `getPodcastRatingSummary` now, which reads PodcastRating.
 
-const friendsActivity = [
-  { id: "fa1", avatar: "/default-avatar.webp", tier: "highly", tierLabel: "Highly Recommend", hasReview: false },
-  { id: "fa2", avatar: "/default-avatar.webp", tier: "recommend", tierLabel: "Recommend", hasReview: true },
-  { id: "fa3", avatar: "/default-avatar.webp", tier: "ok", tierLabel: "OK", hasReview: true },
-  { id: "fa4", avatar: "/default-avatar.webp", tier: "highly", tierLabel: "Highly Recommend", hasReview: false },
-];
+// Friends' activity was four hardcoded faces here until 2026-11-29, with a
+// "Read review" link pointing at episode 1109 of whatever show you were on.
+// It reads `Follow` now — see `getPodcastFriendsActivity`.
 
 const lists = [
   { id: "l1", avatar: "/default-avatar.webp", title: "Good Self-help podcasts", author: "Ronnie", more: 8, gallery: ["/placeholder-cover.svg", "/placeholder-cover.svg", "/placeholder-cover.svg"] },
@@ -119,14 +117,20 @@ export default async function PodcastPage({ params }: { params: Promise<{ id: st
   //   "Top rated episodes" link is offered. A count, not the list: the page
   //   needs the number, and loading every ranked episode on a page that may
   //   not even show the link would be absurd.
-  const [podcast, stats, ratings, viewerState, ratedEpisodeCount, reviews] = await Promise.all([
-    getPodcastDetail(id),
-    getPodcastCommunityStats(id),
-    getPodcastRatingSummary(id),
-    getViewerPodcastState(id),
-    countRatedEpisodes(id),
-    getPodcastReviews(id),
-  ]);
+  // - What the people this viewer follows made of the show. Empty for a signed
+  //   out visitor, which is also what the cached copy of this page renders:
+  //   `force-static` leaves `cookies()` empty, so the strip cannot leak one
+  //   person's follows into everybody's cached page.
+  const [podcast, stats, ratings, viewerState, ratedEpisodeCount, reviews, friendsActivity] =
+    await Promise.all([
+      getPodcastDetail(id),
+      getPodcastCommunityStats(id),
+      getPodcastRatingSummary(id),
+      getViewerPodcastState(id),
+      countRatedEpisodes(id),
+      getPodcastReviews(id),
+      getPodcastFriendsActivity(id),
+    ]);
   if (!podcast) notFound();
   const recentEpisodes = podcast.recentEpisodes;
   // Resolved once, because the mic, the label and their colour all need it.
@@ -304,7 +308,10 @@ export default async function PodcastPage({ params }: { params: Promise<{ id: st
               />
             </div>
 
-            {HAS_COMMUNITY_DATA && (
+            {/* Gated on this viewer's own follows, not on HAS_COMMUNITY_DATA
+                (Sasha, 2026-11-29). Nobody followed, or nobody followed who has
+                rated this show, means no section — not an empty frame. */}
+            {friendsActivity.length > 0 && (
               <>
                 <hr className="divider" style={{ margin: "28px 0 20px" }} />
 
@@ -313,12 +320,22 @@ export default async function PodcastPage({ params }: { params: Promise<{ id: st
                 </h2>
                 <div className={styles.friendsActivityGrid}>
                   {friendsActivity.map((f) => (
-                    <div className={styles.friendActivityItem} key={f.id}>
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img loading="lazy" decoding="async" className={styles.friendActivityAvatar} src={f.avatar} alt="" />
-                      <span className={`${styles.friendRatingTag} ${styles[f.tier]}`}>{f.tierLabel}</span>
-                      {f.hasReview && (
-                        <Link href={`/podcast/${podcast.id}/episode/1109`} className={styles.friendReadReview}>
+                    <div className={styles.friendActivityItem} key={f.userId}>
+                      <Link href={`/user/${encodeURIComponent(f.username)}`} title={f.displayName}>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          loading="lazy"
+                          decoding="async"
+                          className={styles.friendActivityAvatar}
+                          src={f.avatarUrl}
+                          alt={f.displayName}
+                        />
+                      </Link>
+                      <span className={`${styles.friendRatingTag} ${styles[f.tierClass]}`}>
+                        {f.tierLabel}
+                      </span>
+                      {f.reviewHref && (
+                        <Link href={f.reviewHref} className={styles.friendReadReview}>
                           Read review
                         </Link>
                       )}

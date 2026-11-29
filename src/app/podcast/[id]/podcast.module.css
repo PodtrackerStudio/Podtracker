@@ -458,6 +458,11 @@
 .friendRatingTag.dont {
   color: var(--dont);
 }
+/* The fifth tier. It was missing while the data was four hardcoded faces that
+   happened never to use it; a real follow can rate anything. */
+.friendRatingTag.didnt {
+  color: var(--didnt-finish);
+}
 .friendReadReview {
   font-size: 11px;
   color: var(--text-muted);

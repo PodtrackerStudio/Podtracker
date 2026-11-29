@@ -71,6 +71,90 @@ rejected. This is the part that saves the most time later.
 
 ## Entries
 
+### 2026-11-29 — Friends' activity and Your Friends, reading `Follow` instead of inventing people
+
+- **Branch:** `main`
+- **Requested by:** Sasha — "now that we have following setup, can you implement
+  the feature we originally built where you can see what the people you follow
+  said on the episode and the friends section on the profile right underneath
+  the next listening and ratings distribution", with the show-page Figma frame
+  and the Your Friends strip attached.
+- **Status:** Complete. Typecheck, lint and `next build` pass; the queries are
+  tested against a real Postgres. **Nothing has been seen rendered** — see
+  below.
+
+**What it replaces**
+
+Another fabrication, the third found this month. `friendsActivity` on the show
+page was four hardcoded objects with `/default-avatar.webp` faces, invented
+tiers, and a "Read review" link pointing at `episode/1109` whatever show you
+were on — all behind `HAS_COMMUNITY_DATA`, so nobody ever saw it. The profile's
+"Your Friends" existed only in the `sasha` demo branch as eleven copies of the
+default avatar.
+
+**What is there now** — `src/lib/friendsActivity.ts`
+
+- **Show page**: real strip, gated on `friendsActivity.length > 0` rather than
+  the global flag, following the retire-section-by-section pattern. Faces link
+  to profiles; "Read review" goes to the actual review.
+- **Episode page**: the section it never had. This is where it matters most —
+  "is this one worth it" is the question the site exists to answer — and it
+  needed the CSS porting into `episode.module.css`.
+- **Profile**: "Your Friends" on real accounts, under the distribution /
+  Next listening / Calendar grid as asked. Deliberately **outside** the
+  `hasActivity` gate: following people is not the same as having rated
+  something, and a profile with friends and no ratings should still show them.
+
+**A frame/code disagreement worth a decision**
+
+The Figma frame titles the section **"Friends' activity"**, but Sasha asked for
+"what the people you follow said". Those are different sets here — `Friends` in
+this codebase means a **mutual** follow (`userFollow.ts`, Sasha 2026-11-14:
+"friends is only when two people follow each other").
+
+Implemented as **people you follow**, one-way included, because that is what was
+asked for and because requiring mutual would show almost nobody at two users.
+The heading still says Friends'. **Either the heading or the rule should change
+— flagged, not silently picked.**
+
+The profile's "Your Friends" *is* mutual, because it sits beside a Friends count
+that already means mutual and the two must agree.
+
+**Other decisions**
+
+- **A rating is required to appear.** The frame draws a tier label under every
+  face, so someone with a review and no rating has nothing to put there, and
+  inventing a label-less variant would be inventing design. Reviewing goes
+  through the rating popup anyway, so it costs almost nobody.
+- `.friendRatingTag.didnt` added — the fifth tier was missing, because the four
+  hardcoded faces happened never to use it. A real follow can rate anything.
+- Avatars go through `avatarSrc`, never `User.avatarUrl`: that column holds a
+  data URI of up to several MB. See avatar.ts.
+- **No caching leak.** The strip is per-viewer, and the cached copies of these
+  pages render with `cookies()` empty under `force-static`, so a signed-out
+  visitor gets no strip and nobody's follows can end up in everyone's page.
+
+**Verified**
+
+Against a scratch Postgres with the real migrations, seeded with a viewer, two
+one-way follows, one mutual, and a stranger. Seven checks, including the two
+rules that a typecheck cannot catch:
+
+- **An episode review does not surface as a review of the show** (the
+  `episodeId: null` rule `subjectReviews` also follows).
+- **Your Friends is the mutual overlap**, and a one-way follow in either
+  direction is not a friendship.
+
+`loadFriendsActivity` is exported for this: the public wrappers resolve the
+viewer through `getCurrentUser`, so they return `[]` in a harness.
+
+**Not verified: anything rendered.** Show and episode pages need
+`itunes.apple.com`, which this container cannot reach, so neither strip has been
+seen on screen — and there is no data to render them with anyway until two
+accounts follow each other and rate something.
+
+---
+
 ### 2026-11-27 — Rating while signed out no longer dead-ends at "Not logged in."
 
 - **Branch:** `main`

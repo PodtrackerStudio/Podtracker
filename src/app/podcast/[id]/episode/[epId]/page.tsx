@@ -19,6 +19,7 @@ import { getEpisodeDetail, recoverEpisodeFromSearch, type EpisodeDetail } from "
 import styles from "./episode.module.css";
 import { artworkAt } from "@/lib/artwork";
 import { getEpisodeReviews } from "@/lib/subjectReviews";
+import { getEpisodeFriendsActivity } from "@/lib/friendsActivity";
 import { usernameToPath } from "@/lib/routeParams";
 
 // The mock `community` block that used to sit here — a 3.8 average over 591
@@ -134,6 +135,11 @@ export default async function EpisodePage({
     // Reviews of this episode. Like the two above it, this needs no feed, so
     // it starts before the slow part rather than after it.
     getEpisodeReviews(id, epId),
+    // What the people this viewer follows made of this episode. Empty when
+    // signed out, which is also what the cached copy renders — `force-static`
+    // leaves `cookies()` empty, so one person's follows cannot end up in the
+    // page everybody else is served.
+    getEpisodeFriendsActivity(id, epId),
   ]);
   side.catch(() => {});
 
@@ -156,7 +162,7 @@ export default async function EpisodePage({
 
   // Real ratings as of 2026-10-03, replacing the mock block that sat behind
   // HAS_COMMUNITY_DATA. Gated on having any, not on the global switch.
-  const [ratings, viewerState, reviews] = await side;
+  const [ratings, viewerState, reviews, friendsActivity] = await side;
   // Resolved once — the mic, the label and their colour all need it.
   const averageTier = ratings.average !== null ? tierFromScore(ratings.average) : null;
 
@@ -304,6 +310,46 @@ export default async function EpisodePage({
                 initialAdded={viewerState.inNextListening}
               />
             </div>
+
+            {/* What the people you follow made of THIS episode. The show page
+                has had this strip (as four hardcoded faces) since the start;
+                the episode page never did, and the episode is where it matters
+                most — "is this one worth it" is the question the site exists
+                to answer. Gated on the viewer's own follows, never on
+                HAS_COMMUNITY_DATA. */}
+            {friendsActivity.length > 0 && (
+              <>
+                <hr className="divider" style={{ margin: "28px 0 20px" }} />
+
+                <h2 className={styles.sectionTitle} style={{ fontSize: 26, marginBottom: 16 }}>
+                  Friends&apos; activity
+                </h2>
+                <div className={styles.friendsActivityGrid}>
+                  {friendsActivity.map((f) => (
+                    <div className={styles.friendActivityItem} key={f.userId}>
+                      <Link href={`/user/${encodeURIComponent(f.username)}`} title={f.displayName}>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          loading="lazy"
+                          decoding="async"
+                          className={styles.friendActivityAvatar}
+                          src={f.avatarUrl}
+                          alt={f.displayName}
+                        />
+                      </Link>
+                      <span className={`${styles.friendRatingTag} ${styles[f.tierClass]}`}>
+                        {f.tierLabel}
+                      </span>
+                      {f.reviewHref && (
+                        <Link href={f.reviewHref} className={styles.friendReadReview}>
+                          Read review
+                        </Link>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
 
             {/* Neighbours come from the feed order. Either can be absent — the
                 newest episode has no next, the oldest no previous — so each is

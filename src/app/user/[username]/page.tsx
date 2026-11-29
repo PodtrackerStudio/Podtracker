@@ -14,6 +14,7 @@ import { usernameFromParam, usernameToPath } from "@/lib/routeParams";
 import { avatarSrc } from "@/lib/avatar";
 import { PUBLIC_PROFILE_SELECT } from "@/lib/profileUser";
 import { getFollowState, getFollowCounts } from "@/lib/userFollow";
+import { getFriends } from "@/lib/friendsActivity";
 import { UserFollowButton } from "@/components/UserFollowButton";
 import { artworkAt } from "@/lib/artwork";
 
@@ -363,7 +364,7 @@ export default async function ProfilePage({ params }: { params: Promise<{ userna
   // included — for six thumbnails. And every rating came back in full to be
   // counted by tier and matched against six entries; only those three columns
   // are read.
-  const [followCounts, logEntries, podcastRatings, episodeRatings, nextListening, allLogs] =
+  const [followCounts, logEntries, podcastRatings, episodeRatings, nextListening, allLogs, friends] =
     await withDbRetry(() => Promise.all([
     getFollowCounts(profileUser.id),
     db.logEntry.findMany({
@@ -393,6 +394,9 @@ export default async function ProfilePage({ params }: { params: Promise<{ userna
       orderBy: { listenedDate: "desc" },
       select: { id: true, listenedDate: true, episode: { select: { title: true } }, podcast: { select: { title: true } } },
     }),
+    // The faces for "Your Friends". Mutual follows, so this shows the same
+    // people the Friends count above it is counting.
+    getFriends(profileUser.id),
   ]), "profile");
 
   const { followers: followersCount, following: followingCount, friends: friendsCount } = followCounts;
@@ -610,6 +614,43 @@ export default async function ProfilePage({ params }: { params: Promise<{ userna
                   </Link>
                 </h3>
                 <ProfileCalendar entries={listenedEntries} />
+              </div>
+            </section>
+          </>
+        )}
+
+        {/* "Your Friends", under the distribution and Next listening, as Sasha
+            asked (2026-11-29). Outside the `hasActivity` block on purpose:
+            following people is not the same as having rated anything, and a
+            profile with friends and no ratings should still show them.
+
+            Mutual follows, matching the Friends count at the top — the demo
+            branch above renders eleven copies of the default avatar, which is
+            what this replaces for real accounts. */}
+        {friends.length > 0 && (
+          <>
+            <hr className="divider" />
+            <section>
+              <h2 className={styles.friendsTitle}>
+                {isOwnProfile ? "Your Friends" : "Friends"}
+              </h2>
+              <div className={styles.friendsRow}>
+                {friends.map((f) => (
+                  <Link
+                    href={`/user/${usernameToPath(f.username)}`}
+                    title={f.displayName}
+                    key={f.userId}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      loading="lazy"
+                      decoding="async"
+                      className={styles.friendAvatar}
+                      src={f.avatarUrl}
+                      alt={f.displayName}
+                    />
+                  </Link>
+                ))}
               </div>
             </section>
           </>
