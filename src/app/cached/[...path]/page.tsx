@@ -8,6 +8,7 @@ import PodcastPage, { generateMetadata as podcastMetadata } from "@/app/podcast/
 import EpisodePage, { generateMetadata as episodeMetadata } from "@/app/podcast/[id]/episode/[epId]/page";
 import FullEpisodeListPage, { generateMetadata as episodeListMetadata } from "@/app/podcast/[id]/episodes/page";
 import TopRatedEpisodesPage, { generateMetadata as topRatedMetadata } from "@/app/podcast/[id]/top-rated/page";
+import ListPage, { generateMetadata as listMetadata } from "@/app/list/[id]/page";
 
 /**
  * **Cached copies of the public pages, for visitors who are not signed in.**
@@ -64,7 +65,8 @@ type Resolved =
   | { kind: "podcast"; id: string }
   | { kind: "episodes"; id: string }
   | { kind: "top-rated"; id: string }
-  | { kind: "episode"; id: string; epId: string };
+  | { kind: "episode"; id: string; epId: string }
+  | { kind: "list"; id: string };
 
 /** `/cached/<this>` → which page. Mirrors `CACHEABLE` in the proxy. */
 function resolve(path: string[]): Resolved | null {
@@ -79,6 +81,9 @@ function resolve(path: string[]): Resolved | null {
     if (b === "trending-episodes") return { kind: "trending-episodes" };
     return null;
   }
+  // A list is public, identical for everyone signed out, and the filter it
+  // does read is a query string — which never reaches here.
+  if (a === "list" && b && c === undefined) return { kind: "list", id: b };
   if (a === "podcast" && b) {
     if (c === undefined) return { kind: "podcast", id: b };
     if (c === "episodes" && d === undefined) return { kind: "episodes", id: b };
@@ -111,6 +116,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       return episodeListMetadata({ params: Promise.resolve({ id: page.id }) });
     case "top-rated":
       return topRatedMetadata({ params: Promise.resolve({ id: page.id }) });
+    case "list":
+      return listMetadata({ params: Promise.resolve({ id: page.id }) });
     case "episode":
       return episodeMetadata({
         params: Promise.resolve({ id: page.id, epId: page.epId }),
@@ -143,5 +150,9 @@ export default async function CachedPage({ params }: Props) {
       return (
         <EpisodePage params={Promise.resolve({ id: page.id, epId: page.epId })} searchParams={NO_SEARCH} />
       );
+    case "list":
+      // No `media` filter: a filtered list is a query string, and a request
+      // carrying one is never rewritten here.
+      return <ListPage params={Promise.resolve({ id: page.id })} searchParams={NO_SEARCH} />;
   }
 }

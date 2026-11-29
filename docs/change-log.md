@@ -71,6 +71,67 @@ rejected. This is the part that saves the most time later.
 
 ## Entries
 
+### 2026-11-29 — SEO for list pages: structured data, a title that leads with the list, and the crawler's copy
+
+- **Branch:** `main`
+- **Requested by:** Sasha, about his "Best Joe Rogan Podcast Episodes" list —
+  how to make a specific list findable.
+- **Status:** Complete and verified end to end against a local render.
+
+**The foundation was already sound**, which is worth recording so nobody
+rebuilds it: lists are in `sitemap.ts` (priority 0.5, watchlists excluded),
+`robots.ts` allows them and announces the sitemap, and `generateMetadata`
+already set a title, description, canonical and Open Graph.
+
+**The real problem is that the page has almost nothing for a crawler to read.**
+Item titles appear only as `alt` text and inside the `media-thumb` hover popup
+— a deliberate design decision (CLAUDE.md: review cards omit the names, the
+artwork carries them on hover) and not one to undo for SEO. But it means a page
+titled "Best Joe Rogan Podcast Episodes" contains no visible text saying which
+episodes.
+
+**`ItemList` structured data is the answer that changes nothing visually.** The
+list page now emits schema.org `ItemList` — every item by name and resolved
+URL, `numberOfItems`, the author as a `Person`, and `itemListOrder` *only* when
+`isRanked`, since an unordered list claiming an order is worse than one that
+says nothing. All items, never the filtered view: the filter is a query string
+and the canonical URL is the whole list.
+
+**The title now leads with the list's own name.** It was `<list> — a list by
+<owner> · Podtracker`; that byline sat between the words somebody searched for
+and the brand, pushing both toward Google's ~60-character cut. The author moved
+to the description and the structured data, which is where a byline belongs.
+
+`listDescription` is shared by the metadata and the structured data, so the two
+cannot drift — a page whose `ItemList` describes it differently from its own
+meta tag makes a crawler choose between them.
+
+**`/list/<id>` joins the signed-out cache.** Googlebot is a signed-out visitor,
+so every crawl was hitting the database. Added to `CACHEABLE` and to the
+`resolve` in `cached/[...path]`, per the procedure in CLAUDE.md. Safe because
+lists have no privacy flag — there is no `isPrivate` on the model, every list
+is public, and watchlists redirect and are already `noindex`. The `media`
+filter is a query string, and a request carrying one is never rewritten.
+
+**Verified** on a local render with a seeded three-episode Joe Rogan list:
+
+- `<title>The Best Joe Rogan Podcast Episodes · Podtracker</title>`
+- The `ItemList` block carries all three episode names and their resolved
+  episode URLs, with the ranked order declared.
+- `/cached/list/<id>` renders, the proxy really does rewrite a signed-out
+  request to it, and `?media=episodes` still bypasses it.
+
+**Not done, deliberately**
+
+- **The URL is a cuid.** `/list/cmx28xcw…` carries none of the words anybody
+  searches for. A slug would be the single biggest structural improvement left,
+  and it is a migration plus redirects for every existing link — its own piece
+  of work, and Sasha's call.
+- **No Open Graph image.** A shared list shows no picture. A generated card
+  from the list's cover art is a real piece of work, not a line.
+
+---
+
 ### 2026-11-29 — Why cover art loaded inconsistently: nothing told the browser where it came from
 
 - **Branch:** `main`

@@ -58,7 +58,7 @@ function isCrossSiteWrite(request: NextRequest): boolean {
  */
 const SEGMENT = "[A-Za-z0-9_-]+";
 const CACHEABLE = new RegExp(
-  `^(?:/|/explore|/explore/top-podcasts|/explore/trending-episodes|/podcast/${SEGMENT}(?:/episodes|/top-rated|/episode/${SEGMENT})?)$`,
+  `^(?:/|/explore|/explore/top-podcasts|/explore/trending-episodes|/list/${SEGMENT}|/podcast/${SEGMENT}(?:/episodes|/top-rated|/episode/${SEGMENT})?)$`,
 );
 
 /** Supabase's session cookies: `sb-<project>-auth-token`, possibly chunked `.0`, `.1`. */

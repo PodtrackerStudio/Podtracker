@@ -10,6 +10,20 @@ import { getListForView } from "@/lib/lists";
 import { ListDetailClient } from "./ListDetailClient";
 import styles from "./list.module.css";
 import { usernameToPath } from "@/lib/routeParams";
+import { JsonLd } from "@/components/JsonLd";
+import { staticSiteOrigin } from "@/lib/siteUrl";
+
+/**
+ * One sentence about the list, for the meta description and the `ItemList`.
+ * Shared so the two cannot drift: a page whose structured data describes it
+ * differently from its own meta tag is a page a crawler has to pick between.
+ */
+function listDescription(list: { description: string | null; items: unknown[]; ownerName: string }): string {
+  const written = list.description?.replace(/\s+/g, " ").trim();
+  if (written) return written;
+  const n = list.items.length;
+  return `A list of ${n} ${n === 1 ? "podcast" : "podcasts"} by ${list.ownerName} on Podtracker.`;
+}
 
 const MEDIA_OPTIONS: FilterOption[] = [
   { value: "shows", label: "Shows only" },
@@ -41,13 +55,15 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   // destination and should not be the one in an index.
   if (list.isWatchlist) return { robots: { index: false, follow: false } };
 
-  const count = list.items.length;
-  const description =
-    list.description?.replace(/\s+/g, " ").trim() ||
-    `A list of ${count} ${count === 1 ? "podcast" : "podcasts"} by ${list.ownerName} on Podtracker.`;
+  const description = listDescription(list);
 
+  // The list's own name and nothing else. The layout appends "· Podtracker",
+  // and Google truncates around 60 characters — "— a list by sasha" sat
+  // between the words somebody actually searched for and the brand, pushing
+  // both towards the cut. The author is in the description and in the
+  // structured data below, which is where a byline belongs.
   return {
-    title: `${list.title} — a list by ${list.ownerName}`,
+    title: list.title,
     description,
     alternates: { canonical: `/list/${id}` },
     openGraph: { type: "article", title: list.title, description, url: `/list/${id}` },
@@ -89,8 +105,38 @@ export default async function ListDetailPage({
         ? list.items.filter((i) => i.kind === "episode")
         : list.items;
 
+  // **This is what carries the list's contents to a search engine.** The
+  // episode titles are on the page only as `alt` text and inside the
+  // `media-thumb` hover popup — a deliberate design decision (see CLAUDE.md),
+  // but one that leaves a crawler very little to read. `ItemList` states the
+  // same thing in a form built to be read by machines, without changing what
+  // anyone sees.
+  //
+  // Every item is listed, not just the filtered view: the filter is a query
+  // string, and the canonical URL is the whole list.
+  const origin = staticSiteOrigin();
+  const schema = {
+    "@context": "https://schema.org",
+    "@type": "ItemList",
+    name: list.title,
+    description: listDescription(list),
+    url: `${origin}/list/${list.id}`,
+    numberOfItems: list.items.length,
+    // Only claimed for a ranked list. An unordered list that says it is
+    // ordered is worse than one that says nothing.
+    ...(list.isRanked ? { itemListOrder: "https://schema.org/ItemListOrderDescending" } : {}),
+    author: { "@type": "Person", name: list.ownerName, url: `${origin}/user/${usernameToPath(list.ownerUsername)}` },
+    itemListElement: list.items.map((item, i) => ({
+      "@type": "ListItem",
+      position: i + 1,
+      name: item.title,
+      url: `${origin}${item.href}`,
+    })),
+  };
+
   return (
     <>
+      <JsonLd data={schema} />
       <SiteNav />
 
       <main className={styles.main}>
