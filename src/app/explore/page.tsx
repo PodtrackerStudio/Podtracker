@@ -8,6 +8,7 @@ import { getTrendingEpisodes } from "@/lib/trendingEpisodes";
 import { getPopularPodcasts } from "@/lib/popularPodcasts";
 import styles from "./explore.module.css";
 import { artworkAt } from "@/lib/artwork";
+import { CoverHints } from "@/components/CoverHints";
 
 export const metadata: Metadata = {
   title: "Explore podcasts",
@@ -79,11 +80,24 @@ export default async function ExplorePage() {
               See full list →
             </Link>
           </div>
+          {/* This grid is the first thing on the page, so its CDN is dialled
+              up front rather than when the first <img> is parsed. */}
+          <CoverHints from={topPodcasts.slice(0, 3).map((p) => p.artworkUrl)} />
           <div className={styles.coverGrid}>
-            {topPodcasts.map((p) => (
+            {topPodcasts.map((p, i) => (
               <Link className={styles.coverCard} href={`/podcast/${p.id}`} key={p.id}>
+                {/* The top row is above the fold on any screen, and a lazy
+                    image there is deferred until layout instead of being found
+                    by the preload scanner — which is the slowest way to load
+                    the first thing somebody sees. Everything past it stays
+                    lazy. */}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img loading="lazy" decoding="async" src={artworkAt(p.artworkUrl, 150)} alt="Podcast cover" />
+                <img
+                  loading={i < 8 ? "eager" : "lazy"}
+                  decoding="async"
+                  src={artworkAt(p.artworkUrl, 150)}
+                  alt="Podcast cover"
+                />
                 <div className={styles.hoverCard}>
                   <div className={styles.hoverCardTitle}>{p.title}</div>
                   <div className={styles.hoverCardDate}>{p.artistName}</div>

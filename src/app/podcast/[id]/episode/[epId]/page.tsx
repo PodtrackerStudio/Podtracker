@@ -21,6 +21,7 @@ import { artworkAt } from "@/lib/artwork";
 import { getEpisodeReviews } from "@/lib/subjectReviews";
 import { getEpisodeFriendsActivity } from "@/lib/friendsActivity";
 import { usernameToPath } from "@/lib/routeParams";
+import { CoverHints } from "@/components/CoverHints";
 
 // The mock `community` block that used to sit here — a 3.8 average over 591
 // invented ratings — is gone as of 2026-10-03. Both numbers come from
@@ -208,6 +209,9 @@ export default async function EpisodePage({
         <section className={styles.episodeInfoRow}>
           <div className={styles.episodeLeft}>
             {/* Same art glow as the show page: a blurred copy behind the cover. */}
+            {/* See the show page: biggest image here, so it is hinted and
+                started rather than waiting its turn. */}
+            <CoverHints from={[episode.coverUrl]} preload={artworkAt(episode.coverUrl, 300)} />
             <div className={styles.coverWrap}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img className={styles.coverGlow} src={artworkAt(episode.coverUrl, 300)} alt="" aria-hidden="true" />

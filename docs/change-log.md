@@ -71,6 +71,79 @@ rejected. This is the part that saves the most time later.
 
 ## Entries
 
+### 2026-11-29 — Why cover art loaded inconsistently: nothing told the browser where it came from
+
+- **Branch:** `main`
+- **Requested by:** Sasha — "can you improve loading time for the images, it's
+  pretty inconsistent".
+- **Status:** Complete. Typecheck, lint and `next build` pass; the hint
+  mechanism is unit-tested. **No real-network measurement was possible** — see
+  below.
+
+**The sizing work was already done, so this is a different problem**
+
+`artworkAt` (2026-11-18) already requests covers at the size they are shown, as
+WebP, and the stylesheets fix the boxes so nothing shifts. The remaining
+complaint was *inconsistency*, which is a different symptom from slowness and
+has a different cause.
+
+**Nothing on any page named the image hosts.** Covers come from whichever CDN
+the publisher uses, and the first mention of that host was the first `<img>`
+tag. So every visit paid DNS, TCP and TLS to a cold origin before a single
+image byte moved — about 100–300ms cold, nothing at all warm. That gap *is* the
+"sometimes fast, sometimes slow" shape. Within one browsing session the
+connection stays warm and everything feels fine; come back later and it does
+not.
+
+- `artworkOrigin` in `artwork.ts` + `CoverHints` — a `preconnect` for the
+  origin of the art actually about to be rendered. Taken from the data, not
+  hardcoded, because Apple, imgix and the feed hosts are all in play. **Capped
+  at two origins**: each preconnect holds a handshake open, so hinting at every
+  host in a mixed grid costs more than the waiting it saves.
+- Show and episode pages also `preload` the hero cover. It is the largest thing
+  on the page and what the page is judged on, so it starts before the rest of
+  the document is parsed.
+- Uses `ReactDOM.preconnect`/`preload`, which is what this version of Next
+  documents (generate-metadata.md, "Resource hints") — it deduplicates and
+  emits into `<head>` during the server render rather than at hydration.
+
+**Explore's top row was lazy, and it is the first thing on the page**
+
+Every image in the codebase carried `loading="lazy"` — 46 of them, with no
+exceptions. For anything below the fold that is right. For the Top podcasts
+grid, which is the first content on `/explore`, it is the slowest possible
+choice: a lazy image is deferred until layout instead of being found by the
+preload scanner. The first 8 are now `eager`; everything past them is unchanged.
+
+The show and episode heroes turned out **not** to have this problem despite
+being marked lazy — `.coverGlow` renders the same URL eagerly behind the cover,
+so the fetch was already starting. Left alone rather than "fixed".
+
+**Verified**
+
+The hint mechanism is unit-tested through `react-dom/server`: the hints really
+do appear in the server-rendered HTML, the origins dedupe, the cap holds at
+two, and local paths, nulls and junk produce nothing.
+
+**Not measured.** This container cannot reach any image CDN, so there is no
+before/after number. The reasoning is sound and the mechanism is proven, but
+whether it is worth 100ms or 300ms on real connections is unknown. Lighthouse
+on the deployed site, cold, is what would settle it.
+
+**Left alone, worth knowing**
+
+- `/api/avatar/<id>` **307s to the default picture** for anyone without one, so
+  a profile showing twelve avatarless people costs twelve redirects on a cold
+  cache before one image is served. Fixing it means knowing which users have a
+  picture without selecting the column, which the route avoids on purpose.
+- `artworkAt`'s size steps are `100/200/300/600`. A 180px cover asks for 600
+  because there is no step between 300 and 600. A 400 step would cut that image
+  to about 44% of its pixels — but Apple's acceptance of an arbitrary size
+  cannot be checked from here, and a wrong guess breaks every cover on the
+  site, so it was not changed.
+
+---
+
 ### 2026-11-29 — Friends' activity and Your Friends, reading `Follow` instead of inventing people
 
 - **Branch:** `main`

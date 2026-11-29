@@ -50,3 +50,24 @@ export function artworkAt(url: string | null | undefined, cssPixels: number): st
 
   return url;
 }
+
+/**
+ * The origin a cover will be fetched from, for a `preconnect` hint.
+ *
+ * Covers come from whichever CDN the publisher uses — Apple's `mzstatic`
+ * for anything that came out of the charts, imgix and others for feed art —
+ * so the host cannot be hardcoded. Taking it from the URL about to be
+ * rendered is exact and costs nothing.
+ *
+ * Returns null for a local path (`/default-avatar.webp`), which needs no
+ * hint, and for anything unparseable.
+ */
+export function artworkOrigin(url: string | null | undefined): string | null {
+  if (!url || url.startsWith("/")) return null;
+  try {
+    const { origin, protocol } = new URL(url);
+    return protocol === "https:" ? origin : null;
+  } catch {
+    return null;
+  }
+}

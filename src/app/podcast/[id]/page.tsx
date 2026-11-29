@@ -18,6 +18,7 @@ import { countRatedEpisodes } from "@/lib/topRatedEpisodes";
 import { getPodcastReviews } from "@/lib/subjectReviews";
 import { getPodcastFriendsActivity } from "@/lib/friendsActivity";
 import { usernameToPath } from "@/lib/routeParams";
+import { CoverHints } from "@/components/CoverHints";
 import { aggregateRatingSchema } from "@/lib/ratingScale";
 import { tierFromScore } from "@/lib/ratingTier";
 import { getViewerPodcastState } from "@/lib/viewerState";
@@ -189,6 +190,10 @@ export default async function PodcastPage({ params }: { params: Promise<{ id: st
             {/* The glow is a blurred copy of the cover sitting behind it, so the
                 art casts its own colour onto the page. Not a banner: it stays
                 inside the cover's footprint (see the note above). */}
+            {/* The cover is the biggest thing on this page, so its origin is
+                dialled before the document is parsed and the image itself is
+                started immediately. */}
+            <CoverHints from={[podcast.coverUrl]} preload={artworkAt(podcast.coverUrl, 300)} />
             <div className={styles.coverWrap}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img className={styles.coverGlow} src={artworkAt(podcast.coverUrl, 300)} alt="" aria-hidden="true" />
