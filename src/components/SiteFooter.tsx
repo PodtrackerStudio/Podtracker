@@ -1,13 +1,21 @@
 import Link from "next/link";
 import { FacebookIcon, XIcon, InstagramIcon, TikTokIcon } from "./icons";
+import { SOCIAL_LINKS } from "@/lib/socialLinks";
 
-/** Podtracker's accounts, in the order Sasha listed them. */
-const SOCIALS = [
-  { name: "Facebook", href: "https://www.facebook.com/profile.php?id=61593536326155", Icon: FacebookIcon },
-  { name: "X", href: "https://x.com/PodTracker_13", Icon: XIcon },
-  { name: "Instagram", href: "https://www.instagram.com/podtracker_13/", Icon: InstagramIcon },
-  { name: "TikTok", href: "https://www.tiktok.com/@podtracker_13", Icon: TikTokIcon },
-];
+/**
+ * The URLs come from `socialLinks.ts`, which the site-wide `Organization`
+ * schema also reads as `sameAs`. Shared so that a profile removed from here
+ * stops being claimed as ours in the structured data at the same moment —
+ * a `sameAs` pointing somewhere we do not control is a false identity claim.
+ * Only the icons live here, since the schema has no use for them.
+ */
+const ICONS: Record<string, typeof XIcon> = {
+  Facebook: FacebookIcon,
+  X: XIcon,
+  Instagram: InstagramIcon,
+  TikTok: TikTokIcon,
+};
+const SOCIALS = SOCIAL_LINKS.map(({ name, href }) => ({ name, href, Icon: ICONS[name] }));
 
 export function SiteFooter() {
   return (

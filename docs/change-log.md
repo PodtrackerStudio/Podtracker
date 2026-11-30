@@ -71,6 +71,43 @@ rejected. This is the part that saves the most time later.
 
 ## Entries
 
+### 2026-11-30 — Telling search engines which "Podtracker" this is
+
+- **Branch:** `main`
+- **Prompted by:** Sasha — Hacker News outranks podtracker.studio for
+  "podtracker".
+- **Status:** Complete and verified in the served HTML.
+
+**The name is contested, and that is the real finding.** A search for
+"podtracker" returns a 2011 SourceForge project called PodTracker, a
+"Podcasts Tracker" iPhone app, `pod-store`, and **Podtrac** — an established
+podcast analytics company whose name is one letter away. podtracker.studio is
+not in those results at all. This is not a tagging problem; it is a new domain
+competing for a word several older things already own.
+
+**What was missing: `sameAs`.** The site-wide `Organization` had a name, a URL,
+a logo and a description — and nothing connecting the domain to Podtracker's
+own accounts. `sameAs` is how a search engine is told that podtracker.studio,
+the X account, the Instagram and the TikTok are **one entity** rather than four
+pages that happen to share a word. With a contested name, having an entity to
+attach the name to is most of the battle.
+
+`src/lib/socialLinks.ts` now holds the four URLs and both the footer and the
+schema read it. Shared on purpose: a `sameAs` pointing somewhere we do not
+control is a false claim about identity, and worse than claiming nothing — so a
+profile removed from the footer must stop being claimed in the schema in the
+same edit. Only the icons stayed in the footer, since the schema has no use for
+them.
+
+**Verified** in the served HTML: the `Organization` carries all four URLs under
+`sameAs`, and the footer still renders all four links.
+
+**Not added: YouTube.** Sasha has a channel, but it is his personal one and the
+URL is not in the repo. A `sameAs` has to be an account we actually control
+under this name, so it waits for him to say which.
+
+---
+
 ### 2026-11-30 — List slugs, re-landed
 
 - **Branch:** `main`

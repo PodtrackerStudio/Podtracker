@@ -3,6 +3,7 @@ import { PT_Serif_Caption, Roboto, Londrina_Solid, DM_Sans, Nunito, Fraunces, Sp
 import { JsonLd } from "@/components/JsonLd";
 import { SiteAnalytics } from "@/components/SiteAnalytics";
 import { staticSiteOrigin } from "@/lib/siteUrl";
+import { SOCIAL_LINKS } from "@/lib/socialLinks";
 import "./globals.css";
 
 // Nav bar + big headlines
@@ -141,6 +142,14 @@ export default function RootLayout({
       url: origin,
       logo: `${origin}/icon.png`,
       description: SITE_DESCRIPTION,
+      // What ties this domain to our own accounts. Without it there is nothing
+      // saying podtracker.studio, the X account and the TikTok are one thing
+      // rather than four pages sharing a name — and the name is contested:
+      // "podtracker" already belongs to a 2011 SourceForge project and an
+      // iPhone app, and reads as Podtrac, an established analytics company.
+      // Read from socialLinks.ts, the same list the footer links, so the
+      // schema cannot claim a profile the site does not.
+      sameAs: SOCIAL_LINKS.map((s) => s.href),
     },
   ];
 
