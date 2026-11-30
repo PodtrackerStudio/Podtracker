@@ -71,6 +71,59 @@ rejected. This is the part that saves the most time later.
 
 ## Entries
 
+### 2026-11-30 — The slug deploy took the site down, and the error page blamed Apple
+
+- **Branch:** `main`
+- **Reported by:** Sasha, with a screenshot of `/user/Sasha(Co-founder)/lists`
+  showing "This page didn't load".
+- **Status:** Cause confirmed by reproduction. **The fix is to run the
+  migration** — see below. The misleading error copy is fixed in code.
+
+**What happened, and it was avoidable**
+
+Yesterday's slug work shipped code that selects `List.slug` together with the
+migration that adds the column. Vercel deployed the code; the migration is
+applied by hand and had not been run. Every query touching `List` then failed
+with `The column List.slug does not exist in the current database` — the lists
+page, `/list/<id>`, the sitemap, the add-to-list picker.
+
+The change log entry and the commit message both said the migration had to go
+first. **Saying so is not a safeguard.** With `"build": "next build"` and
+migrations applied by hand, any schema-dependent deploy has a window where the
+site is broken, and the only thing standing in it is someone remembering.
+
+**Reproduced exactly** before changing anything: a scratch database with every
+migration *except* `20261129000000_add_list_slug`, the real build, and the URL
+from the screenshot — `ColumnNotFound`, same error page. Applying the migration
+fixed it, backfilled `best-joe-rogan-episodes`, and `/list/l1` then 308'd to
+the slug.
+
+**The error page named the wrong cause**
+
+`src/app/error.tsx` stated that Apple or a show's feed had not answered in
+time. That is true on a podcast page and nowhere else — and the page that broke
+makes no outside request at all. An error message naming the wrong cause is
+worse than one naming none: it sends whoever reads it to look in the wrong
+place, which is exactly what happened here.
+
+It now names the possibility rather than asserting a cause, and still says the
+useful part: press it again.
+
+**Worth knowing before trying to scope this by segment.** The first attempt was
+an `app/podcast/error.tsx` keeping the Apple wording where it is accurate. It
+never fires: a signed-out visitor renders under `/cached/[...path]`, so the
+nearest boundary to a failing podcast page is the root one. Scoping by segment
+would have shown two different messages for one failure depending on whether
+the reader was signed in. Deleted, and recorded in the file.
+
+**Still open — the thing that would actually prevent this**
+
+Nothing enforces migration-before-deploy. `prisma migrate deploy` in the build
+command would, at the cost of running migrations automatically on every deploy,
+which is a real trade and Sasha's call. Raised, not done.
+
+---
+
 ### 2026-11-29 — Editing a list's title and description
 
 - **Branch:** `main`

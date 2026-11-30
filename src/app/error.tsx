@@ -13,12 +13,24 @@ import styles from "./status.module.css";
  * reached — no nav, no explanation, no way back, and nothing saying it was
  * worth trying again.
  *
- * **Trying again is the point.** The one throw this app does on purpose —
- * `getEpisodeDetail` returning `unavailable` — means iTunes or the feed host
- * did not answer *this time*. The episode is almost certainly fine. That case
- * is transient by definition, so `reset()` re-renders the route, and the same
- * URL usually works on the second press. Sending someone to a dead end for a
- * blip is the failure this page exists to stop.
+ * **Trying again is the point.** Most of what throws here is transient, so
+ * `reset()` re-renders the route and the same URL often works on the second
+ * press. Sending someone to a dead end for a blip is the failure this page
+ * exists to stop.
+ *
+ * **It names a possibility, never a cause.** It used to state that Apple or a
+ * show's feed had not answered in time — true on a podcast page and nowhere
+ * else. On 2026-11-30 a `List.slug` column missing from production took down
+ * `/user/<name>/lists`, a page that makes no outside request at all, and this
+ * screen confidently blamed Apple. An error message naming the wrong cause is
+ * worse than one naming none: it sends its reader to look in the wrong place.
+ *
+ * **A per-segment `error.tsx` cannot fix that here**, which is worth knowing
+ * before trying. A signed-out visitor gets `/cached/[...path]` (see
+ * `src/proxy.ts`), so the nearest boundary to a failing podcast page is this
+ * one, not anything under `app/podcast/`. Scoping the wording by segment would
+ * have shown two different messages for one failure depending on whether the
+ * reader happened to be signed in.
  *
  * The wording stays specific and unalarming. An earlier attempt at a failure
  * message on this site said "Sorry something went wrong.. we are working to
@@ -37,9 +49,9 @@ export default function Error({ error, reset }: { error: Error & { digest?: stri
     <div className={styles.wrap}>
       <h1 className={styles.title}>This page didn&apos;t load</h1>
       <p className={styles.body}>
-        Podcast and episode data comes from Apple and from each show&apos;s own feed, and sometimes
-        one of them doesn&apos;t answer in time. That&apos;s usually over in a few seconds — trying
-        again normally works.
+        Something this page needed didn&apos;t come back. That is often a podcast feed being
+        slow, and sometimes a fault at our end — either way it is worth a second press, and
+        the reference below tells us what failed.
       </p>
       <div className={styles.actions}>
         <button className={styles.btn} onClick={reset}>
