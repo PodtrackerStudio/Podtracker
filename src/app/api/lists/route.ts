@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { ensurePodcast, ensureEpisode } from "@/lib/ensureRecords";
@@ -155,5 +156,75 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, id: list.id });
   } catch {
     return NextResponse.json({ error: "Could not create that list." }, { status: 502 });
+  }
+}
+
+/**
+ * Change a list's title or its description.
+ *
+ * **A rename never moves the page.** The URL is the list's id, so a title can
+ * be rewritten as often as it likes — in the heading, the `<title>` tag and
+ * the structured data — and every link that points here keeps working. (When
+ * the readable slugs land again, that stays true: a slug is minted once and
+ * deliberately not re-derived on rename, for exactly this reason.)
+ *
+ * Only the owner, and only their own list: the `userId` in the `where` is what
+ * makes a forged `listId` update nothing rather than somebody else's list.
+ */
+export async function PATCH(request: Request) {
+  const user = await getCurrentUser();
+  if (!user) return NextResponse.json({ error: "Not logged in." }, { status: 401 });
+  // The ordinary write bucket, not the small `lists-create` one: an edit is a
+  // single UPDATE, with none of the Apple lookups that make creation expensive.
+  const writeLimit = guardWrite(user.id);
+  if (!writeLimit.allowed) return tooManyRequests(writeLimit);
+
+  const body = await request.json().catch(() => null);
+  const listId = typeof body?.listId === "string" ? body.listId : "";
+  if (!listId) return NextResponse.json({ error: "Missing listId." }, { status: 400 });
+
+  // Absent means "leave it alone"; an empty description means "clear it".
+  const hasTitle = typeof body?.title === "string";
+  const hasDescription = typeof body?.description === "string";
+  if (!hasTitle && !hasDescription) {
+    return NextResponse.json({ error: "Nothing to change." }, { status: 400 });
+  }
+
+  const title = hasTitle ? String(body.title).trim() : undefined;
+  const description = hasDescription ? String(body.description).trim() : undefined;
+
+  if (title !== undefined && !title) {
+    return NextResponse.json({ error: "A list needs a title." }, { status: 400 });
+  }
+  if (title !== undefined && title.length > MAX_TITLE) {
+    return NextResponse.json({ error: `List titles can be ${MAX_TITLE} characters at most.` }, { status: 400 });
+  }
+  if (description !== undefined && description.length > MAX_DESCRIPTION) {
+    return NextResponse.json({ error: `Descriptions can be ${MAX_DESCRIPTION} characters at most.` }, { status: 400 });
+  }
+
+  try {
+    const result = await db.list.updateMany({
+      where: { id: listId, userId: user.id, isWatchlist: false },
+      data: {
+        ...(title !== undefined ? { title } : {}),
+        ...(description !== undefined ? { description: description || null } : {}),
+      },
+    });
+    if (result.count === 0) {
+      return NextResponse.json({ error: "That list could not be found." }, { status: 404 });
+    }
+
+    // The signed-out copy of this page is cached for five minutes. Without
+    // this, an owner who fixes a typo would be told it is live while every
+    // visitor still saw the old text — and the whole point of editing the
+    // description is that search engines read the new one.
+    const path = `/list/${listId}`;
+    revalidatePath(path);
+    revalidatePath(`/cached${path}`);
+
+    return NextResponse.json({ ok: true });
+  } catch {
+    return NextResponse.json({ error: "Could not save those changes." }, { status: 502 });
   }
 }

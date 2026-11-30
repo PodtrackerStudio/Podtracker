@@ -71,6 +71,44 @@ rejected. This is the part that saves the most time later.
 
 ## Entries
 
+### 2026-11-30 — Editing a list, re-landed without the slug dependency
+
+- **Branch:** `main`
+- **Requested by:** Sasha, once the revert brought the site back: "you gotta
+  still add the edit list".
+- **Status:** Complete. Verified against a database with **no `slug` column**,
+  which is the state production is in. The form itself is still unseen on
+  screen — it only renders for a signed-in owner.
+
+**The edit form never needed slugs.** It was reverted on 2026-11-30 only
+because it was built on top of the slug commit and borrowed `listPath` for one
+`revalidatePath` call. That is the whole dependency, and it is gone: the
+revalidate target is `/list/<id>` directly.
+
+So this is the same feature — `PATCH /api/lists`, the owner-only "Edit details"
+button under the byline, title and description — standing on its own.
+
+**A rename still never moves the page**, and for a simpler reason than before:
+the URL *is* the id. When the readable slugs land again that stays true, since
+a slug is minted once and deliberately not re-derived on rename.
+
+**Verified** against a scratch Postgres with the slug column absent:
+
+- another user's edit updates nothing (the `userId` is in the `where` of the
+  `updateMany`, so a forged `listId` cannot reach somebody else's list)
+- Next listening is excluded
+- the description saves, reads back, and can be cleared
+- renaming changes the title and leaves the URL alone
+- signed out, the list page is 200 with no "Edit details" anywhere, and
+  `PATCH /api/lists` answers "Not logged in."
+- no Prisma error in the server log
+
+**Unchanged and still open:** the slug work itself is still reverted, waiting
+on the real error from Vercel's logs to confirm whether the missing column was
+ever the cause.
+
+---
+
 ### 2026-11-30 — Reverted the list slugs to get the site back
 
 - **Branch:** `main`

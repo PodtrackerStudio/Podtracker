@@ -8,6 +8,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { getListForView } from "@/lib/lists";
 import { ListDetailClient } from "./ListDetailClient";
+import { EditListForm } from "./EditListForm";
 import styles from "./list.module.css";
 import { usernameToPath } from "@/lib/routeParams";
 import { JsonLd } from "@/components/JsonLd";
@@ -143,6 +144,19 @@ export default async function ListDetailPage({
         <div className={styles.header}>
           <h1 className={styles.title}>{list.title}</h1>
           <div className={styles.byline}>by {list.ownerName}</div>
+          {/* Owner only. The description is the one piece of prose on this
+              page a search engine can read — the item names live in alt text
+              and the hover popup — and until this existed it could only be set
+              at creation. */}
+          {isOwner && (
+            <div style={{ marginTop: 14 }}>
+              <EditListForm
+                listId={list.id}
+                initialTitle={list.title}
+                initialDescription={list.description}
+              />
+            </div>
+          )}
         </div>
 
         {/* Filter on the left, add bar centred — the same arrangement as the
