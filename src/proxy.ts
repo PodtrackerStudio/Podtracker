@@ -57,10 +57,11 @@ function isCrossSiteWrite(request: NextRequest): boolean {
  * rewritten path.
  */
 const SEGMENT = "[A-Za-z0-9_-]+";
-// `/list/create` is a real page; without this exclusion the rewrite turns it
-// into a lookup for a list called "create" and it 404s. Kept when the slug
-// work was reverted on 2026-11-30, because the caching it guards came in with
-// the SEO commit, not with slugs.
+// `/list/create` is a real page, and rewriting it to the cached list route
+// turned it into a 404. The excluded names are RESERVED in src/lib/listSlug.ts,
+// which is why no list can ever be slugged one of them — keep the two in step.
+// They are spelled out rather than imported because listSlug.ts pulls in the
+// database client, which must not end up in the proxy bundle.
 const CACHEABLE = new RegExp(
   `^(?:/|/explore|/explore/top-podcasts|/explore/trending-episodes|/list/(?!create$|new$|edit$|index$)${SEGMENT}|/podcast/${SEGMENT}(?:/episodes|/top-rated|/episode/${SEGMENT})?)$`,
 );

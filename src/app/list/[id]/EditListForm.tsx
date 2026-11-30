@@ -17,10 +17,11 @@ const MAX_DESCRIPTION = 2000;
  * could only be set at creation — so improving it meant rebuilding the list at
  * a new URL.
  *
- * **The URL does not move when the title changes.** It is the list's id, so a
- * title can be rewritten as often as it likes — in the heading, the `<title>`
- * tag and the structured data — without breaking a single link that points
- * here.
+ * **The URL does not move when the title changes.** The slug was minted once
+ * and is permanent (src/lib/listSlug.ts), so a title can be rewritten as often
+ * as it likes — in the heading, the `<title>` tag and the structured data —
+ * without breaking a single link that points here. That is the whole reason
+ * the slug is fixed rather than re-derived on every read.
  *
  * Not from a Figma frame; there is none for this. The fields are the create
  * form's, copied so the two look like one feature.

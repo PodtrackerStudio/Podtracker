@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
+import { uniqueListSlug, listPath } from "@/lib/listSlug";
 import { getCurrentUser } from "@/lib/auth";
 import { ensurePodcast, ensureEpisode } from "@/lib/ensureRecords";
 import { avatarSrc } from "@/lib/avatar";
@@ -146,14 +147,18 @@ export async function POST(request: Request) {
       data: {
         userId: user.id,
         title,
+        // The readable URL, minted once from the title. See listSlug.ts.
+        slug: await uniqueListSlug(title),
         description: description || null,
         isRanked,
         items: { create: targets.map((target, i) => ({ position: i + 1, ...target })) },
       },
-      select: { id: true },
+      select: { id: true, slug: true },
     });
 
-    return NextResponse.json({ ok: true, id: list.id });
+    // `path` so the form lands on the readable URL rather than the id, which
+    // would only redirect. `id` stays for anything already reading it.
+    return NextResponse.json({ ok: true, id: list.id, path: listPath(list) });
   } catch {
     return NextResponse.json({ error: "Could not create that list." }, { status: 502 });
   }
@@ -162,11 +167,12 @@ export async function POST(request: Request) {
 /**
  * Change a list's title or its description.
  *
- * **A rename never moves the page.** The URL is the list's id, so a title can
- * be rewritten as often as it likes — in the heading, the `<title>` tag and
- * the structured data — and every link that points here keeps working. (When
- * the readable slugs land again, that stays true: a slug is minted once and
- * deliberately not re-derived on rename, for exactly this reason.)
+ * **The slug is deliberately not touched.** It was minted from the title at
+ * creation and is the list's permanent address — rewriting it on every rename
+ * would break the URL everywhere it had been shared, which costs far more than
+ * a slug that no longer matches the title. See src/lib/listSlug.ts. So a title
+ * is free to improve, in the heading and in the `<title>` tag, without moving
+ * the page.
  *
  * Only the owner, and only their own list: the `userId` in the `where` is what
  * makes a forged `listId` update nothing rather than somebody else's list.
@@ -219,9 +225,14 @@ export async function PATCH(request: Request) {
     // this, an owner who fixes a typo would be told it is live while every
     // visitor still saw the old text — and the whole point of editing the
     // description is that search engines read the new one.
-    const path = `/list/${listId}`;
-    revalidatePath(path);
-    revalidatePath(`/cached${path}`);
+    // The slug, not the id: the slug URL is the one that gets cached, so
+    // revalidating `/list/<id>` would clear a copy nobody is served.
+    const list = await db.list.findUnique({ where: { id: listId }, select: { id: true, slug: true } });
+    if (list) {
+      const path = listPath(list);
+      revalidatePath(path);
+      revalidatePath(`/cached${path}`);
+    }
 
     return NextResponse.json({ ok: true });
   } catch {

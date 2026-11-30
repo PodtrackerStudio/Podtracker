@@ -93,7 +93,9 @@ export function CreateListClient() {
         return;
       }
 
-      router.push(`/list/${data.id}`);
+      // `path` is the readable URL; the id is the fallback for an older
+      // response shape.
+      router.push(typeof data.path === "string" ? data.path : `/list/${data.id}`);
       // The lists tab is server-rendered; without this the new list can be
       // missing from it until a hard reload.
       router.refresh();

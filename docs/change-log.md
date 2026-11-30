@@ -71,6 +71,58 @@ rejected. This is the part that saves the most time later.
 
 ## Entries
 
+### 2026-11-30 — List slugs, re-landed
+
+- **Branch:** `main`
+- **Requested by:** Sasha, once migrations run on the production build.
+- **Status:** Complete. **Verified by simulating the actual deploy** — see
+  below. No command to run; the migration applies itself.
+
+Restores `fbb6964`: `List.slug`, `/list/<slug>` as the advertised address, and
+`/list/<id>` permanently redirecting to it. The reasoning is all in that
+entry and unchanged.
+
+**What is different this time is the deploy, not the code.** The first attempt
+went out with the migration unapplied and took the list pages down. With
+`migrate-on-deploy` in the build, the column exists before the code that reads
+it is built, so there is nothing to remember and no window to be broken in.
+
+**Three conflicts from the revert-of-the-revert**, all resolved toward the
+slug version now that slugs exist again:
+
+- The `PATCH` route's doc comment goes back to "the slug is deliberately not
+  touched", which is the accurate reason a rename is safe.
+- Its `revalidatePath` goes back to the **slug** path. The slug URL is the one
+  that gets cached, so revalidating `/list/<id>` would clear a copy nobody is
+  served.
+- The edit form's header comment keeps both points: the description is the only
+  prose on the page a crawler can read, *and* the title is safe to improve
+  because the slug is permanent.
+
+The `/list/create` exclusion in `CACHEABLE`, kept by hand during the revert,
+survived intact.
+
+**Verified by reproducing the deploy exactly** — a database holding every
+migration *except* this one, seeded with the real list id Sasha had shared,
+then `npm run build` with `VERCEL_ENV=production`:
+
+- the build applied `20261129000000_add_list_slug` itself and then compiled
+- the column went from absent to present, and the list backfilled to
+  `the-best-joe-rogan-podcast-episodes`; the watchlist's slug stayed null
+- `/list/cmx28xcw0000c08jx73y5d3t5` → **308** →
+  `/list/the-best-joe-rogan-podcast-episodes`
+- the slug URL 200s with the right title, canonical and `ItemList`
+- `/list/create` 200s, a nonexistent slug 404s
+- `/user/Sasha(Co-founder)/lists` — the page that broke — 200s
+- no Prisma error anywhere in the server log
+
+**Still unknown:** whether the missing column was ever the real cause of
+yesterday's outage. Nothing was ever read out of Vercel's logs. It does not
+block this, since the column now exists before the code ships either way, but
+if the lists page misbehaves again the logs are still the place to look.
+
+---
+
 ### 2026-11-30 — Migrations now run as part of the production build
 
 - **Branch:** `main`
