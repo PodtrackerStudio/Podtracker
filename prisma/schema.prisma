@@ -329,10 +329,6 @@ model List {
   id          String   @id @default(cuid())
   userId      String
   title       String
-  // The readable half of the URL — see src/lib/listSlug.ts. Generated once
-  // from the title and never changed, so a shared link cannot rot. Null for
-  // the Next listening list, which has no page of its own.
-  slug        String?  @unique
   description String?
   isRanked    Boolean  @default(false) // if true, list detail page shows position numbers (e.g. a "top 10" list)
   // The user's single "Next listening" collection, not a list they made.

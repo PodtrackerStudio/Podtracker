@@ -1,7 +1,6 @@
 import type { MetadataRoute } from "next";
 import { connection } from "next/server";
 import { getPopularPodcasts } from "@/lib/popularPodcasts";
-import { listPath } from "@/lib/listSlug";
 import { staticSiteOrigin } from "@/lib/siteUrl";
 import { db } from "@/lib/db";
 import { episodeHref } from "@/lib/episodeKey";
@@ -105,7 +104,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     db.list
       .findMany({
         where: { isWatchlist: false, items: { some: {} } },
-        select: { id: true, slug: true },
+        select: { id: true },
         orderBy: { createdAt: "desc" },
         take: TAKE,
       })
@@ -155,9 +154,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   for (const l of lists) {
     // No lastModified: items are added after a list is created, and nothing
     // records when, so createdAt would understate it.
-    // The slug, never the id: a sitemap listing the URL that redirects is a
-    // sitemap of redirects.
-    add({ url: `${origin}${listPath(l)}`, changeFrequency: "weekly", priority: 0.5 });
+    add({ url: `${origin}/list/${l.id}`, changeFrequency: "weekly", priority: 0.5 });
   }
   for (const u of users) {
     add({ url: `${origin}/user/${usernameToPath(u.username)}`, changeFrequency: "weekly", priority: 0.4 });

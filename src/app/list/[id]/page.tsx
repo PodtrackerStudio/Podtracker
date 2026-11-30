@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { notFound, redirect, permanentRedirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { SiteNav } from "@/components/SiteNav";
 import { SiteFooter } from "@/components/SiteFooter";
 import { AddPodcastsBar } from "@/components/AddPodcastsBar";
@@ -8,11 +8,9 @@ import { getCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { getListForView } from "@/lib/lists";
 import { ListDetailClient } from "./ListDetailClient";
-import { EditListForm } from "./EditListForm";
 import styles from "./list.module.css";
 import { usernameToPath } from "@/lib/routeParams";
 import { JsonLd } from "@/components/JsonLd";
-import { listPath } from "@/lib/listSlug";
 import { staticSiteOrigin } from "@/lib/siteUrl";
 
 /**
@@ -67,10 +65,8 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   return {
     title: list.title,
     description,
-    // Always the slug, whichever spelling was requested — the point of a
-    // canonical is that both URLs credit one page.
-    alternates: { canonical: listPath(list) },
-    openGraph: { type: "article", title: list.title, description, url: listPath(list) },
+    alternates: { canonical: `/list/${id}` },
+    openGraph: { type: "article", title: list.title, description, url: `/list/${id}` },
   };
 }
 
@@ -90,13 +86,6 @@ export default async function ListDetailPage({
   // Next listening is a List too (isWatchlist). It has its own page — land
   // there rather than rendering it as a list the user curated.
   if (list.isWatchlist) redirect(`/user/${usernameToPath(list.ownerUsername)}/next-listening`);
-
-  // Reached by id, but this list has a readable URL: send them there for good.
-  // 308 rather than 307, because this is permanent and a temporary redirect
-  // asks search engines to keep crediting the id — which is the whole thing
-  // the slug exists to stop. Every link shared before slugs existed lands
-  // here and still works.
-  if (id !== list.slug && list.slug) permanentRedirect(listPath(list));
 
   const viewer = await getCurrentUser();
   const isOwner = viewer?.id === list.ownerId;
@@ -131,7 +120,7 @@ export default async function ListDetailPage({
     "@type": "ItemList",
     name: list.title,
     description: listDescription(list),
-    url: `${origin}${listPath(list)}`,
+    url: `${origin}/list/${list.id}`,
     numberOfItems: list.items.length,
     // Only claimed for a ranked list. An unordered list that says it is
     // ordered is worse than one that says nothing.
@@ -154,17 +143,6 @@ export default async function ListDetailPage({
         <div className={styles.header}>
           <h1 className={styles.title}>{list.title}</h1>
           <div className={styles.byline}>by {list.ownerName}</div>
-          {/* Owner only. The URL does not move when the title changes — the
-              slug is permanent, which is what makes a title safe to improve. */}
-          {isOwner && (
-            <div style={{ marginTop: 14 }}>
-              <EditListForm
-                listId={list.id}
-                initialTitle={list.title}
-                initialDescription={list.description}
-              />
-            </div>
-          )}
         </div>
 
         {/* Filter on the left, add bar centred — the same arrangement as the

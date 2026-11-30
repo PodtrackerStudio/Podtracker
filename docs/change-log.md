@@ -71,6 +71,54 @@ rejected. This is the part that saves the most time later.
 
 ## Entries
 
+### 2026-11-30 — Reverted the list slugs to get the site back
+
+- **Branch:** `main`
+- **Why:** Sasha reported "Your lists" still failing after the migration
+  advice, and said it is *specifically* that page. The site had been down long
+  enough; service first, diagnosis after.
+- **Status:** Reverted and verified. **The cause is not confirmed** — see
+  below.
+
+**What was reverted:** `fbb6964` (list slugs) and `522c80a` (the edit form,
+which depends on them). Kept: `2756492` (ItemList structured data, the title
+fix, list pages in the signed-out cache) and `4417a44` (the error page).
+
+**Verified against a database with no `slug` column**, which is the state
+production is in: the lists page renders the Joe Rogan list, `/list/<id>`
+loads, `/list/create` is reachable, and the server log holds no Prisma error
+at all.
+
+**The `/list/create` exclusion was kept by hand.** Reverting `fbb6964` removed
+the `(?!create$|new$|edit$|index$)` lookahead from `CACHEABLE`, but the caching
+it guards arrived with the SEO commit, which stays. Without it that page is
+rewritten into a lookup for a list called "create" and 404s.
+
+**My diagnosis may have been wrong, and that is worth recording.** The missing
+`List.slug` column reproduced the exact failure on the exact URL, and applying
+the migration fixed it locally — but it should have broken `/list/<id>` and
+list creation just as hard, and Sasha reports it was specifically the lists
+page. Either the other pages were failing unnoticed, or something else is
+going on. The revert makes the site work under both, which is why it was the
+right move before knowing.
+
+**Still needed to re-land this properly:**
+
+1. The real error from Vercel's logs for that request. If it says
+   `The column List.slug does not exist`, the diagnosis was right and this
+   re-lands the moment the migration is confirmed applied **to Supabase** —
+   `npm run check:env` first, since a stale `.env` pointed at Neon would report
+   success while changing nothing.
+2. If it says something else, that is the actual bug and the slug work was a
+   bystander.
+
+**The underlying problem is unchanged.** `"build": "next build"` with
+hand-applied migrations means any schema-dependent deploy has a window where
+the site is broken, held open only by someone remembering. Twice in two weeks
+now.
+
+---
+
 ### 2026-11-30 — The slug deploy took the site down, and the error page blamed Apple
 
 - **Branch:** `main`

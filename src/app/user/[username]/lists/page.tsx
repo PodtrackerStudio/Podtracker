@@ -4,7 +4,6 @@ import { SiteNav } from "@/components/SiteNav";
 import { SiteFooter } from "@/components/SiteFooter";
 import { PlusIcon } from "@/components/icons";
 import { db } from "@/lib/db";
-import { listPath } from "@/lib/listSlug";
 import { getCurrentUser } from "@/lib/auth";
 import { ProfileSubHeader } from "../ProfileSubHeader";
 import styles from "../profileSub.module.css";
@@ -75,7 +74,7 @@ export default async function ListsPage({ params }: { params: Promise<{ username
           <>
             <div>
               {lists.map((list) => (
-                <Link className={styles.listRow} href={listPath(list)} key={list.id}>
+                <Link className={styles.listRow} href={`/list/${list.id}`} key={list.id}>
                   <div className={styles.listRowGallery}>
                     {list.items.map((item) => {
                       const cover = item.podcast?.coverUrl ?? item.episode?.coverUrl ?? item.episode?.podcast?.coverUrl ?? "/placeholder-cover.svg";
