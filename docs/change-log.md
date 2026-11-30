@@ -71,6 +71,66 @@ rejected. This is the part that saves the most time later.
 
 ## Entries
 
+### 2026-11-30 — Migrations now run as part of the production build
+
+- **Branch:** `main`
+- **Requested by:** Sasha, asking where the build-command change goes, after
+  today's outage.
+- **Status:** Complete and verified in every branch, including a real
+  `npm run build` that caught a database up and then built.
+
+**What this closes.** The code and the database were two halves of one change
+travelling separately: a push deploys itself within a minute, a migration
+waited for somebody to run a command. Everything in between — code live,
+column missing — is a broken site. That is what `List.slug` did on 2026-11-29.
+The commit message said to migrate first; Vercel does not read commit
+messages. Twice in two weeks, the only thing between working and broken was
+somebody remembering.
+
+`"build": "node scripts/migrate-on-deploy.mjs && next build"`. The schema is
+updated before the code that needs it is built, in the same step, and **a
+failed migration fails the build**, so code that would have errored never goes
+live — the site keeps serving the previous version instead.
+
+**Why a script and not `prisma migrate deploy && next build`.** Vercel builds
+preview deployments too, from any branch, and they share this project's single
+database. The plain one-liner would let a half-finished branch reshape
+production. The script reads `VERCEL_ENV`:
+
+- **No `VERCEL_ENV`** (a laptop): skip. `npm run build` behaves exactly as it
+  did, and does not quietly reshape whatever database `.env` points at — which
+  on at least one machine here is still Neon.
+- **Preview or development:** skip. A preview whose branch adds a column will
+  fail on the pages needing it, which is right: a branch must not migrate the
+  live database.
+- **Production:** apply, and stop the build if it fails.
+- **Production with no `DATABASE_URL`:** refuse. Building against an unknown
+  database is how the wrong one gets migrated.
+
+Same rule as `/api/visit`, which also refuses to act outside production,
+because local and preview runs share the real database.
+
+**Verified**, each branch and then the whole thing:
+
+- laptop / preview / development all skip, exit 0
+- production with no `DATABASE_URL` exits 1
+- production with an unreachable database exits 1 — fails closed
+- production against a database one migration behind applied
+  `20261121010000_add_visit_analytics`, and the `Visit` table existed
+  afterwards where it had not before
+- a real `npm run build` with `VERCEL_ENV=production` applied the migration and
+  *then* compiled; the same command without `VERCEL_ENV` skipped and compiled
+
+**What this does not do.** Migrations now run with no human looking at them.
+That is the trade, accepted deliberately: the realistic risk here is another
+outage, not a rogue migration, and the ones written in this repo are reviewed
+when they are written rather than when they are applied.
+
+**Consequence worth remembering:** the slug work can now be re-landed as an
+ordinary push. The migration will apply itself on the production build.
+
+---
+
 ### 2026-11-30 — Editing a list, re-landed without the slug dependency
 
 - **Branch:** `main`
