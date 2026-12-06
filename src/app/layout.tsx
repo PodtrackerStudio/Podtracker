@@ -1,45 +1,27 @@
 import type { Metadata } from "next";
-import { PT_Serif_Caption, Roboto, Londrina_Solid, DM_Sans, Nunito, Fraunces, Space_Mono } from "next/font/google";
+import { preload } from "react-dom";
 import { JsonLd } from "@/components/JsonLd";
 import { SiteAnalytics } from "@/components/SiteAnalytics";
 import { staticSiteOrigin } from "@/lib/siteUrl";
 import { SOCIAL_LINKS } from "@/lib/socialLinks";
+import "./fonts.css";
 import "./globals.css";
 
-// Nav bar + big headlines
-const ptSerifCaption = PT_Serif_Caption({
-  weight: "400",
-  subsets: ["latin"],
-  variable: "--font-display",
-});
-
-// Smaller text (body copy, labels, UI)
-const roboto = Roboto({
-  weight: ["400", "500", "700"],
-  subsets: ["latin"],
-  variable: "--font-body",
-});
-
-// Rating labels
-// `preload: false`: only rating labels use it, and most pages open without
-// one on screen. Preloaded, its two files competed with the page's main image
-// for a slow connection on every single page. Now it downloads when a label
-// actually needs it.
-const londrinaSolid = Londrina_Solid({
-  weight: ["400", "900"],
-  subsets: ["latin"],
-  variable: "--font-rating",
-  preload: false,
-});
-
-// Personal-theme fonts (src/lib/theme.ts). `preload: false`: the @font-face
-// rules ship, but a browser only downloads a file when a page uses it — so
-// these cost nothing for anyone on the default theme.
-const ptSerifSample = PT_Serif_Caption({ weight: "400", subsets: ["latin"], variable: "--font-pt-serif", preload: false });
-const dmSans = DM_Sans({ subsets: ["latin"], variable: "--font-dm-sans", preload: false });
-const nunito = Nunito({ subsets: ["latin"], variable: "--font-nunito", preload: false });
-const fraunces = Fraunces({ subsets: ["latin"], variable: "--font-fraunces", preload: false });
-const spaceMono = Space_Mono({ weight: ["400", "700"], subsets: ["latin"], variable: "--font-space-mono", preload: false });
+// Fonts are self-hosted from /fonts (public/fonts) and declared in fonts.css,
+// which also sets --font-display, --font-body, --font-rating and the theme
+// font variables. Nothing is fetched from Google, at build time or after.
+//
+// Preloaded: the latin files of the two fonts on every page — PT Serif Caption
+// (nav, headlines) and Roboto (body, reviews). Nothing else is: Londrina Solid
+// is only on rating labels, and preloaded its files competed with the page's
+// main image on slow connections; the personal-theme fonts are only fetched
+// by people who pick that theme. A browser downloads those when text on the
+// page needs them. If a preloaded file is ever replaced, its hashed name
+// changes and this list must change with it.
+const FONT_PRELOADS = [
+  "/fonts/pt-serif-caption/pt-serif-caption-latin-400.c3a9a431.woff2",
+  "/fonts/roboto/roboto-latin-400-500-700.0a44e0bb.woff2",
+];
 
 const SITE_DESCRIPTION =
   "Track the podcasts you listen to, rate episodes, write reviews, and find out which episodes of a show are worth your time.";
@@ -104,6 +86,10 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // React's preload() rather than <link> tags in <head>: React dedupes these,
+  // whereas hand-written tags were emitted twice on some pages.
+  for (const href of FONT_PRELOADS) preload(href, { as: "font", type: "font/woff2", crossOrigin: "" });
+
   const origin = staticSiteOrigin();
 
   // Site-wide structured data, on every page because that is where crawlers
@@ -154,7 +140,7 @@ export default function RootLayout({
   ];
 
   return (
-    <html lang="en" className={[ptSerifCaption, roboto, londrinaSolid, ptSerifSample, dmSans, nunito, fraunces, spaceMono].map((f) => f.variable).join(" ")}>
+    <html lang="en">
       <body>
         <JsonLd data={siteSchema} />
         {children}

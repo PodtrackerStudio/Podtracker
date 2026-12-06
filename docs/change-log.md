@@ -71,6 +71,72 @@ rejected. This is the part that saves the most time later.
 
 ## Entries
 
+### 2026-12-06 — Self-host every web font; no more Google Fonts
+
+- **Branch:** `main`
+- **Requested by:** Phillip — host all fonts on our own domain and remove every
+  link to fonts.googleapis.com / fonts.gstatic.com.
+- **Status:** Complete; verified with `next build && next start`.
+
+**What changed**
+
+- The seven `next/font/google` calls in `layout.tsx` are gone. The fonts they
+  loaded — PT Serif Caption, Roboto, Londrina Solid, and the theme fonts DM
+  Sans, Nunito, Fraunces, Space Mono — are 31 `.woff2` files (652 KB) in
+  `public/fonts/<font>/`, served at `/fonts/…`.
+- `src/app/fonts.css` holds 56 `@font-face` rules and sets `--font-display`,
+  `--font-body`, `--font-rating`, `--font-pt-serif`, `--font-dm-sans`,
+  `--font-nunito`, `--font-fraunces`, `--font-space-mono` on `:root`. Those
+  used to come from classes next/font put on `<html>`; the `className` there is
+  gone. `theme.ts`'s `html:root` override still outranks them.
+- Preloads (`FONT_PRELOADS` in `layout.tsx`, via React's `preload()`): the
+  latin files of PT Serif Caption and Roboto — the same two next/font
+  preloaded. Dynamic pages send them as a `Link:` header, cached pages as a
+  `<link>` tag; once each.
+- `next.config.ts`: `/fonts/*` is `public, max-age=31536000, immutable`.
+- `proxy.ts`: matcher skips `/fonts/` and `.woff2`, otherwise every font
+  request would have run a Supabase session check.
+
+**Files touched**
+
+| File | Change |
+| --- | --- |
+| `public/fonts/**` | Added — 31 font files, content hash in each name |
+| `src/app/fonts.css` | Added — `@font-face` rules, fallbacks, font variables |
+| `src/app/layout.tsx` | Modified — next/font/google removed; preloads added |
+| `next.config.ts` | Modified — immutable cache header for `/fonts/*` |
+| `src/proxy.ts` | Modified — matcher excludes fonts |
+| `src/lib/theme.ts` | Modified — comment only |
+| `CLAUDE.md` | Modified — Fonts section describes self-hosting |
+
+**Why**
+
+Worth knowing: visitors were already never talking to Google. `next/font/google`
+downloads fonts at **build** time and serves them from `/_next/static/media`.
+What depended on Google was every build, and the font files could change
+under us between builds. Now neither is true.
+
+The files and CSS were produced by running Next's own Google loader
+(`node_modules/next/dist/compiled/@next/font/dist/google/loader.js`) once, so
+they match what builds were producing: **every** subset (latin-ext, cyrillic,
+greek, vietnamese…) with its `unicode-range`, not only latin — `subsets:
+["latin"]` only ever controlled preloading. Dropping the others would render
+accented and non-Latin podcast titles and reviews in a system font. The
+"… Fallback" faces (Arial / Times New Roman with Next's size-adjust metrics)
+are copied too, so text doesn't shift while fonts load.
+
+Rejected: `next/font/local`. It cannot give individual files a
+`unicode-range`, so it could only have kept every subset by making browsers
+download all of them, or kept latin only.
+
+**Follow-ups**
+
+- None. Not done visually side-by-side in a browser; verified instead that the
+  served CSS has all 56 rules pointing at `/fonts/`, the files return 200 as
+  `font/woff2`, and the build output and pages contain no Google font URLs.
+
+---
+
 ### 2026-11-30 — Telling search engines which "Podtracker" this is
 
 - **Branch:** `main`

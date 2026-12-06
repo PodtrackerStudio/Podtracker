@@ -132,8 +132,9 @@ export function themeVars(t: Theme): Record<string, string> {
   return vars;
 }
 
-/** A stylesheet for the server to inline. `html:root` outranks the font
- *  classes next/font puts on <html>, whatever order the CSS loads in. */
+/** A stylesheet for the server to inline. `html:root` outranks the plain
+ *  `:root` that sets the font variables in app/fonts.css, whatever order the
+ *  CSS loads in. */
 export function themeCss(t: Theme): string {
   const body = Object.entries(themeVars(t))
     .map(([k, v]) => `${k}:${v};`)

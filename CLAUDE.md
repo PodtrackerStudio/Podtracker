@@ -38,7 +38,12 @@ Defined as CSS variables in `src/app/globals.css`.
 
 ### Fonts
 
-Loaded via `next/font/google` in `src/app/layout.tsx`.
+**Self-hosted** (since 2026-12-06): the files are in `public/fonts/`, declared
+in `src/app/fonts.css` (which also sets every `--font-*` variable), and
+preloaded from `FONT_PRELOADS` in `src/app/layout.tsx`. Nothing is fetched from
+Google, at build time or by visitors. Don't reintroduce `next/font/google`. To
+add a font, download its `.woff2` files into `public/fonts/` with a content hash
+in the name, because `/fonts/*` is cached as immutable.
 
 - **PT Serif Caption** (`--font-display`) — the default for everything: nav bar, headlines, body copy, form labels, buttons.
 - **Roboto** (`--font-body`) — **reviews**. This is the only standing Roboto rule.

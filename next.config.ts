@@ -31,6 +31,14 @@ const nextConfig: NextConfig = {
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
         ],
       },
+      // Self-hosted web fonts (app/fonts.css). Every filename carries a hash
+      // of its contents, so a file at a given URL never changes and browsers
+      // can keep it for a year without asking again. Replacing a font means a
+      // new filename, never overwriting an old one.
+      {
+        source: "/fonts/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+      },
     ];
   },
 };

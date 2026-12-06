@@ -158,6 +158,7 @@ export const config = {
    * `/api/discord` is excluded too: Discord, not a signed-in browser, calls it,
    * and it has 3 seconds to answer, so a Supabase round trip there is pure cost.
    * So is `/api/avatar`: a public image, fetched once per picture on a page.
+   * And `/fonts/`: the self-hosted web fonts (see app/fonts.css).
    */
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|api/discord|api/avatar|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|api/discord|api/avatar|fonts/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|woff2)$).*)"],
 };
