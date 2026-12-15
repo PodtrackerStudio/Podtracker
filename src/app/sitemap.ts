@@ -70,7 +70,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   await connection();
   const origin = staticSiteOrigin();
 
-  const [chart, podcasts, episodes, reviews, lists, users] = await Promise.all([
+  const [chart, podcasts, episodes, reviews, lists, rankedShows, users] = await Promise.all([
     getPopularPodcasts(100),
     db.podcast
       .findMany({
@@ -110,6 +110,25 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         take: TAKE,
       })
       .catch(() => []),
+    // Shows with enough rated episodes for "Best episodes of <show>" to be a
+    // real ranking. **Two is the same floor the show page uses** to decide
+    // whether to offer the link at all (`ratedEpisodeCount >= 2`) — listing a
+    // page the site itself will not link to would advertise a ranking of one.
+    //
+    // Grouped in the database rather than counted here: the alternative pulls
+    // every rated episode across every show into memory to tally it.
+    db.episode
+      .groupBy({
+        by: ["podcastId"],
+        where: { ratings: { some: {} }, podcast: { externalId: { not: null } } },
+        having: { podcastId: { _count: { gte: 2 } } },
+        // Prisma requires an order alongside `take` on a groupBy. The order
+        // itself does not matter — these become sitemap entries, which carry
+        // no ranking — so the grouping key is the cheapest one to sort on.
+        orderBy: { podcastId: "asc" },
+        take: TAKE,
+      })
+      .catch(() => [] as { podcastId: string }[]),
     db.user
       .findMany({
         // A profile with nothing on it is a thin page; one with ratings or a
@@ -152,6 +171,28 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   for (const r of reviews) {
     add({ url: `${origin}/review/${r.id}`, lastModified: r.createdAt, changeFrequency: "monthly", priority: 0.6 });
   }
+  // `groupBy` returns database ids, so the external ids the URLs use are
+  // looked up separately. Skipped silently on failure, like every other
+  // section here: a sitemap missing a page is a far smaller problem than a
+  // sitemap that 500s and is fetched as nothing at all.
+  if (rankedShows.length > 0) {
+    const ranked = await db.podcast
+      .findMany({
+        where: { id: { in: rankedShows.map((r) => r.podcastId) }, externalId: { not: null } },
+        select: { externalId: true },
+      })
+      .catch(() => [] as { externalId: string | null }[]);
+
+    for (const p of ranked) {
+      // Higher than the show page itself: "best episodes of <show>" is a
+      // question people type, and this is the only page on the internet that
+      // answers it from listener ratings.
+      if (p.externalId) {
+        add({ url: `${origin}/podcast/${p.externalId}/top-rated`, changeFrequency: "weekly", priority: 0.8 });
+      }
+    }
+  }
+
   for (const l of lists) {
     // No lastModified: items are added after a list is created, and nothing
     // records when, so createdAt would understate it.

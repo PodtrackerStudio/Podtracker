@@ -5,6 +5,8 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { getPodcastDetail } from "@/lib/podcastDetail";
 import { getTopRatedEpisodes } from "@/lib/topRatedEpisodes";
 import { artworkAt } from "@/lib/artwork";
+import { JsonLd } from "@/components/JsonLd";
+import { staticSiteOrigin } from "@/lib/siteUrl";
 import styles from "../episodeListing.module.css";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
@@ -42,8 +44,42 @@ export default async function TopRatedEpisodesPage({ params }: { params: Promise
 
   const title = detail?.title ?? "this show";
 
+  // **This page is the site's best answer to "best episodes of X"**, and until
+  // now it said so only in its `<title>`. `ItemList` states the ranking in the
+  // form a search engine reads: which episodes, in what order, at which URLs.
+  //
+  // Only when there is something to describe — an empty list that announces
+  // itself as a ranking of nothing is worse than no markup.
+  //
+  // Episodes with no resolvable page are skipped rather than listed without a
+  // `url`; `position` is taken from the rank they are actually shown at, so a
+  // skipped row does not leave a hole in the numbering.
+  const origin = staticSiteOrigin();
+  const ranked = episodes.filter((ep) => ep.href);
+  const schema =
+    detail?.isLive && ranked.length > 0
+      ? {
+          "@context": "https://schema.org",
+          "@type": "ItemList",
+          name: `Best episodes of ${detail.title}`,
+          description: `The highest-rated episodes of ${detail.title}, ranked by Podtracker listeners.`,
+          url: `${origin}/podcast/${id}/top-rated`,
+          numberOfItems: ranked.length,
+          // Best first, which is what Descending means here: the list runs from
+          // the highest-rated down.
+          itemListOrder: "https://schema.org/ItemListOrderDescending",
+          itemListElement: ranked.map((ep, i) => ({
+            "@type": "ListItem",
+            position: i + 1,
+            name: ep.title,
+            url: `${origin}${ep.href}`,
+          })),
+        }
+      : null;
+
   return (
     <>
+      {schema && <JsonLd data={schema} />}
       <SiteNav />
 
       <main className={styles.main}>

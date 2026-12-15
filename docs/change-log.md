@@ -71,6 +71,68 @@ rejected. This is the part that saves the most time later.
 
 ## Entries
 
+### 2026-12-15 — "Best episodes of X" was invisible to Google
+
+- **Branch:** `main`
+- **Requested by:** Sasha — continue the Google SEO work.
+- **Status:** Complete. The sitemap change is verified end to end; the page's
+  structured data is not rendered here (Apple's API is unreachable from this
+  container).
+
+**The find.** `/podcast/<id>/top-rated` already carried the right title —
+*"Best episodes of &lt;show&gt;"* — and a matching description. It was **not in
+the sitemap**, and it emitted no structured data. The one page on the site
+that answers the exact question Sasha wants to rank for was reachable only by
+clicking through from the show page, and only when that page chose to offer
+the link.
+
+Everything else was already in better shape than expected: `Review` on review
+pages (with `itemReviewed` as a `PodcastEpisode` or `PodcastSeries`),
+`PodcastEpisode` and `PodcastSeries` with breadcrumbs, `ItemList` on lists.
+Nothing needed redoing.
+
+**Two changes.**
+
+1. **`ItemList` on the top-rated page** — the ranking stated in the form a
+   crawler reads: which episodes, in what order, at which URLs. Rendered only
+   when there is something to describe, because a list announcing itself as a
+   ranking of nothing is worse than no markup. Episodes with no resolvable page
+   are skipped rather than listed without a `url`, and `position` comes from
+   the rank they are actually shown at, so a skipped row leaves no hole.
+2. **The page in the sitemap**, at priority **0.8** — higher than the show page
+   itself, because "best episodes of &lt;show&gt;" is a question people type and
+   this is the only page anywhere that answers it from listener ratings.
+
+**The floor is two rated episodes, and it had to match exactly.** The show page
+offers the link at `ratedEpisodeCount >= 2`; listing a page the site itself
+will not link to would advertise a ranking of one. Done as a database
+`groupBy … having count >= 2` rather than counting in memory, which would pull
+every rated episode of every show back to tally it. Prisma rejects `take`
+without `orderBy` on a `groupBy`, so there is one — the order is irrelevant
+to a sitemap.
+
+**Verified** against a scratch Postgres seeded with four shows — three rated
+episodes, exactly two, only one, and none:
+
+- only the first two are listed
+- the sitemap's floor returns exactly the set `countRatedEpisodes(id) >= 2`
+  does, so the sitemap and the link can't drift
+- **two ratings on one episode is still one rated episode** and does not push a
+  show over the floor
+- and through a real build: the sitemap serves both URLs at priority 0.8, and
+  the under-floor shows appear nowhere in it
+
+**Still outstanding, and the first one is the big one:**
+
+- **Search Console is not set up.** Sasha downloaded the verification HTML file
+  and never sent its name. Until it exists, nothing here is measurable —
+  indexed pages, queries, impressions and position are all invisible.
+- **Lists are not linked from show pages.** A list about a show should be
+  reachable from that show's page; right now the only path in is a profile.
+- **No Open Graph image anywhere.** Shared links show no picture.
+
+---
+
 ### 2026-12-15 — The bell now knows about likes and comments
 
 - **Branch:** `main`
