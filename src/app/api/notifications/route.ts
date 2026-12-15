@@ -29,6 +29,10 @@ export async function GET() {
         type: n.type,
         unread: n.readAt === null,
         createdAt: n.createdAt.toISOString(),
+        // Both decided in `getNotifications`, which is the only place that
+        // knows whether a LIKE was on a review or on a list.
+        href: n.href,
+        text: n.text,
         actor: {
           username: n.actor.username,
           displayName: n.actor.displayName,

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { guardWrite, tooManyRequests } from "@/lib/rateLimit";
+import { notify } from "@/lib/notifications";
 
 /**
  * Like / unlike a review or a list.
@@ -21,12 +22,21 @@ async function resolveTarget(body: unknown) {
   if (Boolean(logEntryId) === Boolean(listId)) return null;
 
   if (logEntryId) {
-    const entry = await db.logEntry.findUnique({ where: { id: String(logEntryId) }, select: { id: true } });
-    return entry ? { logEntryId: entry.id, listId: null } : null;
+    // `userId` so the like can notify whoever wrote it.
+    const entry = await db.logEntry.findUnique({
+      where: { id: String(logEntryId) },
+      select: { id: true, userId: true },
+    });
+    return entry ? { target: { logEntryId: entry.id, listId: null }, ownerId: entry.userId } : null;
   }
-  const list = await db.list.findUnique({ where: { id: String(listId) }, select: { id: true, isWatchlist: true } });
+  const list = await db.list.findUnique({
+    where: { id: String(listId) },
+    select: { id: true, userId: true, isWatchlist: true },
+  });
   // Next listening is a List, but it is nobody's to like — it isn't published.
-  return list && !list.isWatchlist ? { logEntryId: null, listId: list.id } : null;
+  return list && !list.isWatchlist
+    ? { target: { logEntryId: null, listId: list.id }, ownerId: list.userId }
+    : null;
 }
 
 export async function POST(request: Request) {
@@ -35,8 +45,9 @@ export async function POST(request: Request) {
   const writeLimit = guardWrite(user.id);
   if (!writeLimit.allowed) return tooManyRequests(writeLimit);
 
-  const target = await resolveTarget(await request.json().catch(() => null));
-  if (!target) return NextResponse.json({ error: "Pass exactly one of logEntryId or listId." }, { status: 400 });
+  const resolved = await resolveTarget(await request.json().catch(() => null));
+  if (!resolved) return NextResponse.json({ error: "Pass exactly one of logEntryId or listId." }, { status: 400 });
+  const { target, ownerId } = resolved;
 
   // Liking twice is the same as liking once — the composite uniques make that
   // true at the database level, and this makes a double click a no-op rather
@@ -58,6 +69,13 @@ export async function POST(request: Request) {
   }
 
   const count = await db.like.count({ where: target });
+
+  // After the like is written, never beside it: a notification is the least
+  // important thing in this request and `notify` cannot throw, so the like is
+  // safe either way. It skips liking your own work and anything already sent
+  // in the last day, so a like/unlike loop cannot fill somebody's bell.
+  await notify({ recipientId: ownerId, actorId: user.id, type: "LIKE", ...target });
+
   return NextResponse.json({ ok: true, liked: true, count });
 }
 
@@ -67,9 +85,12 @@ export async function DELETE(request: Request) {
   const writeLimit = guardWrite(user.id);
   if (!writeLimit.allowed) return tooManyRequests(writeLimit);
 
-  const target = await resolveTarget(await request.json().catch(() => null));
-  if (!target) return NextResponse.json({ error: "Pass exactly one of logEntryId or listId." }, { status: 400 });
+  const resolved = await resolveTarget(await request.json().catch(() => null));
+  if (!resolved) return NextResponse.json({ error: "Pass exactly one of logEntryId or listId." }, { status: 400 });
+  const { target } = resolved;
 
+  // No notification, and the existing one is left alone: "X liked your review"
+  // was true when it was written, and retracting it later would read strangely.
   await db.like.deleteMany({ where: { userId: user.id, ...target } });
 
   const count = await db.like.count({ where: target });

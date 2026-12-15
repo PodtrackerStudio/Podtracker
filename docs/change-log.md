@@ -71,6 +71,63 @@ rejected. This is the part that saves the most time later.
 
 ## Entries
 
+### 2026-12-15 — The bell now knows about likes and comments
+
+- **Branch:** `main`
+- **Requested by:** Sasha, after asking whether a like notifies anyone. It did
+  not: `NotificationType` held `FOLLOW` and `FRIEND` and nothing else, and the
+  follow route was the only file in the codebase that wrote a notification.
+- **Status:** Complete. Verified against a real database, and the migration
+  verified applying during a production build.
+
+**Four events, two new kinds.** `LIKE` and `COMMENT`, each covering a review or
+a list — one enum value rather than four, because the target has to be stored
+anyway to build the link, so `logEntryId` / `listId` is what distinguishes
+"liked your review" from "liked your list".
+
+**Typed foreign keys, not an opaque `targetId`.** Both are real columns with
+`ON DELETE CASCADE`, which is the point: **deleting a review takes its
+notifications with it**, so the bell can never offer a link to a 404. Indexed,
+or that cascade scans every notification to delete one review's.
+
+**`notify()` in `notifications.ts`, and it cannot throw.** This is the lesson
+from 2026-11-14 written down as code: the follow route once had its
+notification insert inside the same transaction as the follow, the table did
+not exist in production, and the *follow* silently rolled back. Every writer
+now does its own work first and then calls `notify`, which swallows and logs.
+
+It also refuses two things on its own:
+
+- **Acting on your own work.** Liking your own review is allowed; being told
+  about it is not.
+- **Repeats within 24 hours**, the same window the follow route uses. Unliking
+  and reliking in a loop cannot fill somebody's bell.
+
+**Wording and destination are decided server-side**, in `getNotifications`.
+The bell cannot know whether a `LIKE` was on a review or a list without
+re-deriving it from which id is null, so it no longer tries: it renders
+`n.text` and links `n.href`. A list link uses the **slug**, since `/list/<id>`
+only redirects and a notification should not spend a hop.
+
+**Unliking and deleting a comment stay silent.** "X liked your review" was true
+when it was written; retracting it later would read strangely.
+
+**Verified** against a scratch Postgres — 9 checks: a like notifies the author
+with the right wording and link, a self-like does not, five repeat likes stay
+one notification, a comment on the same review is its own entry, list events
+say "list" and link to the slug, the unread badge counts only for the
+recipient, deleting the review and deleting the list each cascade their
+notifications away, and a `notify` with no target writes nothing.
+
+**And the deploy path**: a database without this migration, built with
+`VERCEL_ENV=production`, applied it during the build and compiled — the enum
+went from two values to four and both columns appeared. `ALTER TYPE … ADD
+VALUE` is safe inside Prisma's transaction on Postgres 12+ as long as the new
+value is not used in the same transaction, and nothing in the migration writes
+a row.
+
+**Not verified: the popup on screen.** It needs a signed-in session with real
+notifications, which this container cannot produce.
 ### 2026-12-06 — Self-host every web font; no more Google Fonts
 
 - **Branch:** `main`

@@ -3,14 +3,18 @@
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { BellIcon } from "./icons";
-import { usernameToPath } from "@/lib/routeParams";
 import styles from "./notificationBell.module.css";
 
 type Item = {
   id: string;
-  type: "FOLLOW" | "FRIEND";
+  type: "FOLLOW" | "FRIEND" | "LIKE" | "COMMENT";
   unread: boolean;
   createdAt: string;
+  /** Where this row goes — the review or list for a LIKE or COMMENT, the
+   *  person for a FOLLOW or FRIEND. Built server-side; see notifications.ts. */
+  href: string;
+  /** What it reads after the actor's name, likewise built server-side. */
+  text: string;
   actor: { username: string; displayName: string; avatar: string };
 };
 
@@ -126,18 +130,16 @@ export function NotificationBell({ initialUnread }: { initialUnread: number }) {
             <ul className={styles.list}>
               {items.map((n) => (
                 <li key={n.id} className={n.unread ? `${styles.row} ${styles.unreadRow}` : styles.row}>
-                  <Link
-                    href={`/user/${usernameToPath(n.actor.username)}`}
-                    className={styles.rowLink}
-                    onClick={() => setOpen(false)}
-                  >
+                  <Link href={n.href} className={styles.rowLink} onClick={() => setOpen(false)}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img loading="lazy" decoding="async" className={styles.avatar} src={n.actor.avatar} alt="" />
                     <span className={styles.text}>
                       <strong className={styles.name}>{n.actor.displayName}</strong>{" "}
                       {/* Fixed when it happened, never recomputed — see the note
-                          on NotificationType in schema.prisma. */}
-                      {n.type === "FRIEND" ? "followed you back" : "followed you"}
+                          on NotificationType in schema.prisma. The wording is
+                          decided server-side, because only there is it known
+                          whether a LIKE was on a review or on a list. */}
+                      {n.text}
                     </span>
                   </Link>
                 </li>

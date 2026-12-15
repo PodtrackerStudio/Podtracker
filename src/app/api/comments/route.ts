@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { notify } from "@/lib/notifications";
 import { getCurrentUser } from "@/lib/auth";
 import { rateLimit, COMMENT_LIMIT } from "@/lib/rateLimit";
 
@@ -42,16 +43,26 @@ export async function POST(request: Request) {
   }
 
   try {
+    // `userId` on both, so the comment can notify whoever it is addressed to.
+    let ownerId: string;
     if (logEntryId) {
-      const target = await db.logEntry.findUnique({ where: { id: String(logEntryId) }, select: { id: true } });
+      const target = await db.logEntry.findUnique({
+        where: { id: String(logEntryId) },
+        select: { id: true, userId: true },
+      });
       if (!target) return NextResponse.json({ error: "That review no longer exists." }, { status: 404 });
+      ownerId = target.userId;
     } else {
-      const target = await db.list.findUnique({ where: { id: String(listId) }, select: { id: true, isWatchlist: true } });
+      const target = await db.list.findUnique({
+        where: { id: String(listId) },
+        select: { id: true, userId: true, isWatchlist: true },
+      });
       // A Next listening list is private and has no page, so nobody can be
       // commenting on it legitimately. Same rule as /api/likes.
       if (!target || target.isWatchlist) {
         return NextResponse.json({ error: "That list no longer exists." }, { status: 404 });
       }
+      ownerId = target.userId;
     }
 
     const comment = await db.comment.create({
@@ -62,6 +73,18 @@ export async function POST(request: Request) {
         text: body,
       },
       select: { id: true },
+    });
+
+    // After the comment exists, never in the same breath: `notify` cannot
+    // throw, so a missing notification costs the notification and nothing
+    // else. It skips commenting on your own review and anything already sent
+    // in the last day.
+    await notify({
+      recipientId: ownerId,
+      actorId: user.id,
+      type: "COMMENT",
+      logEntryId: logEntryId ? String(logEntryId) : null,
+      listId: listId ? String(listId) : null,
     });
 
     return NextResponse.json({ ok: true, commentId: comment.id });

@@ -317,6 +317,8 @@ model LogEntry {
   episode  Episode?  @relation(fields: [episodeId], references: [id], onDelete: Cascade)
   comments Comment[]
   likes    Like[]
+  // Cascades, so deleting a review removes the "X liked your review" rows.
+  notifications Notification[]
 
   @@index([userId, listenedDate])
   @@index([podcastId])
@@ -344,6 +346,7 @@ model List {
 
   user     User       @relation(fields: [userId], references: [id], onDelete: Cascade)
   items    ListItem[]
+  notifications Notification[]
   comments Comment[]
   likes    Like[]
 
@@ -429,6 +432,16 @@ enum NotificationType {
    * Someone followed you back, or you followed them back — you are now friends.
    */
   FRIEND
+  /**
+   * Someone liked your review or your list. Which of the two, and where the
+   * notification links, is decided by `logEntryId` / `listId` rather than by
+   * two separate kinds — the target has to be stored anyway to build the link.
+   */
+  LIKE
+  /**
+   * Someone commented on your review or your list. Same split as LIKE.
+   */
+  COMMENT
 }
 
 model Notification {
@@ -448,12 +461,29 @@ model Notification {
   readAt    DateTime?
   createdAt DateTime         @default(now())
 
-  user  User @relation("notificationRecipient", fields: [userId], references: [id], onDelete: Cascade)
-  actor User @relation("notificationActor", fields: [actorId], references: [id], onDelete: Cascade)
+  /**
+   * What it is about, for LIKE and COMMENT. Exactly one is set for those, and
+   * both are null for FOLLOW and FRIEND, which are about the actor alone.
+   *
+   * Typed columns rather than one `targetId` string, so the database refuses a
+   * notification about something that does not exist — and so **deleting a
+   * review or a list takes its notifications with it**. Without the cascade the
+   * bell would keep offering a link to a 404.
+   */
+  logEntryId String?
+  listId     String?
+
+  user     User      @relation("notificationRecipient", fields: [userId], references: [id], onDelete: Cascade)
+  actor    User      @relation("notificationActor", fields: [actorId], references: [id], onDelete: Cascade)
+  logEntry LogEntry? @relation(fields: [logEntryId], references: [id], onDelete: Cascade)
+  list     List?     @relation(fields: [listId], references: [id], onDelete: Cascade)
 
   // The two queries that exist: the list, newest first, and the unread badge.
   @@index([userId, createdAt])
   @@index([userId, readAt])
+  // The cascades need these, or deleting a review scans every notification.
+  @@index([logEntryId])
+  @@index([listId])
 }
 
 /// Counters for the durable rate limiter in `src/lib/rateLimit.ts`. Written
