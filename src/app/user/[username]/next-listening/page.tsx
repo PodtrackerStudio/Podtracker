@@ -86,7 +86,13 @@ export default async function NextListeningPage({
           <div className={styles.grid}>
             {items.map((item) => (
               <div className={`${styles.card} media-thumb-cell`} key={item.itemId}>
-                <MediaThumbCard href={item.href} cover={item.coverUrl ?? "/default-avatar.webp"} title={item.title} />
+                <MediaThumbCard
+                  href={item.href}
+                  cover={item.coverUrl ?? "/default-avatar.webp"}
+                  title={item.title}
+                  // Four columns in a 1120px main with 40px gaps: ~238px.
+                  size={240}
+                />
                 {/* Only the owner; the endpoint re-checks. */}
                 {isOwnProfile && <RemoveListItemButton itemId={item.itemId} title={item.title} />}
               </div>

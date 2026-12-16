@@ -132,6 +132,8 @@ export default async function RatingsPage({
                     cover={item.coverUrl ?? "/default-avatar.webp"}
                     title={item.title}
                     subtitle={item.kind === "episode" && item.releasedAt ? dateFormatter.format(item.releasedAt) : undefined}
+                    // Four columns in a 1120px main with 32px gaps: ~244px.
+                    size={240}
                   />
                   <span className={`${styles.tier} ${styles[TIER_CLASS[item.tier]]} rating-label`}>
                     {TIER_LABEL[item.tier]}

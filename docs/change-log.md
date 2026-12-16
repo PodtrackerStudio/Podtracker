@@ -71,6 +71,51 @@ rejected. This is the part that saves the most time later.
 
 ## Entries
 
+### 2026-12-16 — The blurry thumbnails were `MediaThumbCard`, not Explore
+
+- **Branch:** `main`
+- **Reported by:** Sasha, with two screenshots side by side: an episode page's
+  hero cover sharp, the same artwork on `/explore/trending-episodes` soft.
+- **Status:** Complete. Sizes verified by arithmetic against each grid's CSS
+  and by unit test; the pages are unrendered here (Apple's charts are
+  unreachable from this container).
+
+**The earlier fix was aimed at the wrong page.** `/explore` and
+`/explore/trending-episodes` are different files, and only the first was
+touched. The second renders through `MediaThumbCard`, which hardcoded
+`artworkAt(cover, 100)` — a **200px** file — while `.card` on that page is
+**200px wide**. At any pixel ratio above 1 that is visibly soft, and the
+comparison screenshot made it obvious: the episode hero asks for 300 and gets
+600, so it stayed crisp.
+
+**`.media-thumb-cover` is `width: 100%`**, so the image cannot know how wide it
+renders — the caller's grid decides. One hardcoded number served every caller,
+and it was right for one of them.
+
+`MediaThumbCard` now takes a `size`, defaulting to the old 100, and feeds it to
+`artworkSrcSet`. The number matters twice: it picks the file, and it becomes
+`sizes`, which the browser **trusts rather than measures** — so a wrong value
+there is a wrong choice by the browser.
+
+**Every caller measured against its own CSS**, rather than guessed:
+
+| caller | grid | thumb | was | now |
+|---|---|---|---|---|
+| `/explore/trending-episodes` | `.card` max 200px | 200px | 200 | **600** |
+| `/user/<name>/ratings` | 4 cols, 1120px, 32px gaps | ~244px | 200 | **600** |
+| `/user/<name>/next-listening` | 4 cols, 1120px, 40px gaps | ~238px | 200 | **600** |
+| `/list/<slug>` | 4 cols, 1120px, 24px gaps | ~250px | 200 | **600** |
+| `/home` review thumbs | fixed `80px` | 80px | 200 | **200** |
+
+The home feed was the one genuinely small caller and is unchanged — which is
+why the single hardcoded 100 survived this long.
+
+**Verified** by unit test on the helper: `size=100` yields a 200px `src` with a
+`200w, 300w, 600w` srcset; `size=150` yields 300 with `300w, 600w`; `size=200`
+yields a flat 600 and no srcset, since one candidate is no choice.
+
+---
+
 ### 2026-12-16 — Explore's cover thumbnails were soft on dense screens
 
 - **Branch:** `main`

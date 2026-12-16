@@ -44,7 +44,16 @@ export default async function TrendingEpisodesPage() {
               <div className={styles.card} key={ep.id}>
                 {/* MediaThumbCard for the shared hover popup — episode title
                     over the show name — same as the ratings grid. */}
-                <MediaThumbCard href={ep.href} cover={ep.artworkUrl} title={ep.title} subtitle={ep.showName} />
+                <MediaThumbCard
+                  href={ep.href}
+                  cover={ep.artworkUrl}
+                  title={ep.title}
+                  subtitle={ep.showName}
+                  // `.card` here is max-width 200px — the same grid the top
+                  // podcasts page uses. The default 100 was asking for a 200px
+                  // file to fill it, which is why these read soft.
+                  size={200}
+                />
               </div>
             ))}
           </div>

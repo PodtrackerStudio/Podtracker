@@ -141,6 +141,8 @@ export function ListDetailClient({
                 cover={item.coverUrl ?? "/default-avatar.webp"}
                 title={item.title}
                 subtitle={item.publishedAt ? formatDate(item.publishedAt) : undefined}
+                // Four columns in a 1120px main with 24px gaps: ~250px.
+                size={240}
               />
               {/* Outside the card: a button inside that anchor would be invalid
                   markup and clicking it would follow the link too. */}
