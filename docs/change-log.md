@@ -71,6 +71,60 @@ rejected. This is the part that saves the most time later.
 
 ## Entries
 
+### 2026-12-16 — A show page lists reviews of the show and of its episodes together
+
+- **Branch:** `main`
+- **Requested by:** Sasha — "for now put reviews of the show and reviews of
+  individual episodes in the same category", after finding show pages empty
+  while every episode review sat one click away.
+- **Status:** Complete. Verified against a real database; the page itself is
+  unrendered here (Apple's API is unreachable from this container).
+
+**The old rule, and why it was there.** A show's reviews were strictly
+`podcastId` set and `episodeId` null — a review of one episode is not a review
+of the series, and merging them puts "episode 412 dragged" under a verdict on
+the whole show. That reasoning is sound, and it is exactly why **each card now
+says which episode it was**: with the label the merge is honest, without it it
+is the thing the old rule guarded against.
+
+Sasha was told the options and chose the merge. The label is the condition that
+makes it safe, not a second opinion.
+
+**A deliberate exception to CLAUDE.md.** Review cards omit the podcast and
+episode name on purpose, because the artwork carries it on hover. These cards
+show the *author's avatar*, so there is nothing to hover — and on a show page
+"which episode" is the one piece of context a reader cannot do without. Raised
+before implementing; recorded here so it is not read later as drift.
+
+**The subtle part: two ratings tables.** The tier badge shows the author's
+*current* verdict, not what they logged. A review of the show is scored in
+`PodcastRating`; a review of an episode in `EpisodeRating`, per episode. The
+old loader read only the first, which for a mixed set would have left every
+episode review either unbadged or wearing the author's verdict on the entire
+series. It now reads both and matches per `(user, episode)`, because one person
+can rate two episodes differently.
+
+**Episode pages are untouched.** `subject` is set only for a show target: on an
+episode's own page every review is of that episode, so naming it on each card
+would be noise.
+
+**Verified** against a scratch Postgres, with the show rated Highly Recommend
+and its two reviewed episodes rated Recommend and Don't recommend:
+
+- a show page lists its own review and both episode reviews, and not an episode
+  of a different show
+- the show's own review carries no label and the show's badge
+- an episode review names the episode and links to it by hashed guid
+- the two episode reviews keep their own different badges — the bug this
+  would have had
+- the episode page returns one review, unlabelled, badged from its own rating
+
+**Open:** Sasha mentioned designing a "recent reviews" section. This heading is
+still the code's existing "Review" / "Popular reviews", and the order is still
+likes-then-recency. If the frame says otherwise, it needs the frame.
+
+---
+
 ### 2026-12-16 — Reviews were never rendering on show pages, and lists now link from them
 
 - **Branch:** `main`

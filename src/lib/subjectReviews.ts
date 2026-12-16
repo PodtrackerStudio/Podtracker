@@ -1,6 +1,7 @@
 import { db } from "./db";
 import { avatarSrc } from "./avatar";
 import { findStoredEpisodeId } from "./storedEpisode";
+import { episodeHref } from "./episodeKey";
 import { TIER_CLASS, TIER_LABEL, type Tier } from "./ratingScale";
 
 /**
@@ -40,6 +41,19 @@ export type SubjectReview = {
   tierLabel: string | null;
   dateLabel: string;
   likeCount: number;
+  /**
+   * What the review is *of*, when that is not what the page is about — set for
+   * an episode review shown on a show's page, and null everywhere else.
+   *
+   * **This is what keeps merging the two honest.** Sasha asked (2026-12-16) for
+   * a show page to list reviews of the show and of its episodes together. The
+   * objection to that was always that "episode 412 dragged" reads as a verdict
+   * on the whole series; saying which episode it was is what answers it. Note
+   * that this is a deliberate exception to the rule in CLAUDE.md that review
+   * cards omit the episode name — that rule relies on hovering the artwork,
+   * and these cards carry the author's avatar instead.
+   */
+  subject: { label: string; href: string | null } | null;
 };
 
 const dateFormatter = new Intl.DateTimeFormat("en-US", {
@@ -57,12 +71,22 @@ type Target =
   | { kind: "episode"; episodeId: string };
 
 async function load(target: Target, limit: number): Promise<SubjectReview[]> {
+  // A show's page lists reviews of the show **and** of its episodes, in one
+  // section (Sasha, 2026-12-16). Until then it was `podcastId` only, on the
+  // reasoning that a review of one episode is not a review of the series —
+  // which is true, and is why each card now says which episode it was. Without
+  // that label the merge would be the misleading thing the old rule guarded
+  // against; with it, a show page stops being empty while every episode review
+  // sits one click away.
   const where =
     target.kind === "podcast"
-      ? // `podcastId` only, never the show behind an episode: a review of one
-        // episode is not a review of the show, and mixing them would put
-        // "episode 412 dragged" under a verdict on the whole series.
-        { reviewText: { not: null }, podcastId: target.podcastId, episodeId: null }
+      ? {
+          reviewText: { not: null },
+          OR: [
+            { podcastId: target.podcastId, episodeId: null },
+            { episode: { podcastId: target.podcastId } },
+          ],
+        }
       : { reviewText: { not: null }, episodeId: target.episodeId };
 
   const entries = await db.logEntry.findMany({
@@ -72,6 +96,11 @@ async function load(target: Target, limit: number): Promise<SubjectReview[]> {
       // the data URI put megabytes per card into the page.
       user: { select: { id: true, username: true, displayName: true } },
       _count: { select: { likes: true } },
+      // For the "on <episode>" line and its link. `externalId` is the feed
+      // guid, which `episodeHref` hashes — never the database cuid.
+      episode: {
+        select: { title: true, externalId: true, podcast: { select: { externalId: true } } },
+      },
     },
     orderBy: [{ likes: { _count: "desc" } }, { listenedDate: "desc" }],
     take: limit,
@@ -82,21 +111,46 @@ async function load(target: Target, limit: number): Promise<SubjectReview[]> {
   // The author's **current** rating of this same thing, not `LogEntry.tier`,
   // matching the home feed and `/review/[id]`: a diary entry keeps what
   // somebody thought at the time, and the badge should say what they think now.
-  const ratings =
-    target.kind === "podcast"
-      ? await db.podcastRating.findMany({
-          where: { podcastId: target.podcastId, userId: { in: entries.map((e) => e.userId) } },
+  //
+  // **Two tables, because the set is mixed now.** A review of the show is
+  // scored in `PodcastRating`; a review of an episode is scored in
+  // `EpisodeRating`, per episode. Reading only the first — which is what this
+  // did before the merge — would have left every episode review on a show page
+  // either unbadged or wearing the author's verdict on the whole series.
+  const showEntries = entries.filter((e) => !e.episodeId);
+  const episodeEntries = entries.filter((e) => e.episodeId);
+
+  const [podcastRatings, episodeRatings] = await Promise.all([
+    target.kind === "podcast" && showEntries.length > 0
+      ? db.podcastRating.findMany({
+          where: { podcastId: target.podcastId, userId: { in: showEntries.map((e) => e.userId) } },
           select: { userId: true, tier: true },
         })
-      : await db.episodeRating.findMany({
-          where: { episodeId: target.episodeId, userId: { in: entries.map((e) => e.userId) } },
-          select: { userId: true, tier: true },
-        });
+      : Promise.resolve([]),
+    episodeEntries.length > 0
+      ? db.episodeRating.findMany({
+          // Per (person, episode): one author can rate two episodes differently.
+          where: { OR: episodeEntries.map((e) => ({ userId: e.userId, episodeId: e.episodeId! })) },
+          select: { userId: true, episodeId: true, tier: true },
+        })
+      : Promise.resolve([]),
+  ]);
 
   return entries.map((entry) => {
-    const tier = (ratings.find((r) => r.userId === entry.userId)?.tier ?? entry.tier ?? null) as
-      | Tier
-      | null;
+    const current = entry.episodeId
+      ? episodeRatings.find((r) => r.userId === entry.userId && r.episodeId === entry.episodeId)?.tier
+      : podcastRatings.find((r) => r.userId === entry.userId)?.tier;
+    const tier = (current ?? entry.tier ?? null) as Tier | null;
+
+    // Only on a show's page: on an episode's own page every review is of that
+    // episode, so naming it on each card would be noise.
+    const subject =
+      target.kind === "podcast" && entry.episode
+        ? {
+            label: entry.episode.title,
+            href: episodeHref(entry.episode.podcast?.externalId, entry.episode.externalId),
+          }
+        : null;
 
     return {
       id: entry.id,
@@ -109,6 +163,7 @@ async function load(target: Target, limit: number): Promise<SubjectReview[]> {
       tierLabel: tier ? TIER_LABEL[tier] : null,
       dateLabel: dateFormatter.format(entry.listenedDate ?? entry.createdAt),
       likeCount: entry._count.likes,
+      subject,
     };
   });
 }

@@ -959,3 +959,20 @@
 .tooltipWrap:focus-visible .tooltip {
   opacity: 1;
 }
+
+/* "on <episode title>" under the reviewer's name, for a review of an episode
+   shown on the show's page. Quiet: it is a qualifier, not the review. Values
+   follow `.reviewDate` and `.listInfoAuthor`, which are the page's existing
+   secondary text — nothing new was chosen. */
+.reviewSubject {
+  font-size: 13px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+.reviewSubject a {
+  color: inherit;
+  text-decoration: underline;
+}
+.reviewSubject a:hover {
+  color: var(--text);
+}

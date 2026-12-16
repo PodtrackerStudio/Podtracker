@@ -447,6 +447,25 @@ export default async function PodcastPage({ params }: { params: Promise<{ id: st
                       {r.tierClass && r.tierLabel && (
                         <span className={`${styles.ratingTag} ${styles[r.tierClass]}`}>{r.tierLabel}</span>
                       )}
+                      {/* **Which episode, when it is one.** This section lists
+                          reviews of the show and of its episodes together
+                          (Sasha, 2026-12-16), and without this line "it
+                          dragged" would read as a verdict on the series. A
+                          deliberate exception to the rule in CLAUDE.md that
+                          review cards omit the episode name — that rule relies
+                          on hovering the artwork, and this card shows the
+                          author's avatar instead. Absent on a review of the
+                          show itself, which needs no qualifier. */}
+                      {r.subject && (
+                        <div className={styles.reviewSubject}>
+                          on{" "}
+                          {r.subject.href ? (
+                            <Link href={r.subject.href}>{r.subject.label}</Link>
+                          ) : (
+                            r.subject.label
+                          )}
+                        </div>
+                      )}
                       <p className={styles.reviewText}>{r.text}</p>
                       {/* Was href="#". Goes to the review itself now. */}
                       <Link href={r.href} className={styles.moreLink}>
