@@ -4,6 +4,7 @@ import { SiteNav } from "@/components/SiteNav";
 import { SiteFooter } from "@/components/SiteFooter";
 import { getPodcastDetail } from "@/lib/podcastDetail";
 import { getTopRatedEpisodes } from "@/lib/topRatedEpisodes";
+import { getListsFeaturingPodcast } from "@/lib/podcastLists";
 import { artworkAt } from "@/lib/artwork";
 import { JsonLd } from "@/components/JsonLd";
 import { staticSiteOrigin } from "@/lib/siteUrl";
@@ -37,9 +38,16 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 export default async function TopRatedEpisodesPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
 
-  const [detail, episodes] = await Promise.all([
+  const [detail, episodes, featuringLists] = await Promise.all([
     getPodcastDetail(id).catch(() => null),
     getTopRatedEpisodes(id),
+    // **This page and a hand-written list about the same show compete for the
+    // same search.** "Best episodes of <show>" is one query, and two pages of
+    // ours answering it split the signal rather than doubling it. Linking them
+    // is what tells a search engine — and a reader — that they are different
+    // answers: this one is ranked by what listeners scored, the list is
+    // somebody's picks with their reasons.
+    getListsFeaturingPodcast(id, 2),
   ]);
 
   const title = detail?.title ?? "this show";
@@ -93,6 +101,20 @@ export default async function TopRatedEpisodesPage({ params }: { params: Promise
               : "Top rated episodes"}
           </div>
         </div>
+
+        {featuringLists.length > 0 && (
+          <p className={styles.subtitle} style={{ marginBottom: 18 }}>
+            Hand-picked instead:{" "}
+            {featuringLists.map((l, i) => (
+              <span key={l.id}>
+                {i > 0 && " · "}
+                <Link href={l.href}>{l.title}</Link>
+                {" by "}
+                {l.authorName}
+              </span>
+            ))}
+          </p>
+        )}
 
         {episodes.length === 0 ? (
           /* Reachable by typing the URL even when the podcast page does not

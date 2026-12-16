@@ -71,6 +71,63 @@ rejected. This is the part that saves the most time later.
 
 ## Entries
 
+### 2026-12-16 — Reviews were never rendering on show pages, and lists now link from them
+
+- **Branch:** `main`
+- **Prompted by:** Sasha pointing out that his hand-written Joe Rogan list is
+  itself an SEO asset and had no route in from the show it is about.
+- **Status:** Complete. Verified against a real database; the pages themselves
+  are unrendered here (Apple's API is unreachable from this container).
+
+**The bug, and it is mine.** The reviews section on the show page carried a
+comment since 2026-11-23 saying it was "gated on there being any rather than on
+`HAS_COMMUNITY_DATA`". The *condition* was. **The section was still physically
+nested inside `{HAS_COMMUNITY_DATA && (…)}`**, so it has never rendered for
+anybody. On 2026-11-23 Sasha asked specifically — "you do push every written
+review into the popular review section correct? because right now thats very
+important" — and the answer given was yes. It was true of the episode page and
+false of the show page.
+
+The wrapper is gone. Both sections it held gate on their own data, and
+**this page no longer consults `HAS_COMMUNITY_DATA` at all** — the retirement
+CLAUDE.md describes, finished for `/podcast/[id]`.
+
+**"Popular Lists" was the fourth fabrication on these pages**, after the
+friends' strip, the popular reviews and the top-rated episodes: Ronnie, JackM
+and Bullsfan1991, each linking to `#`. `getListsFeaturingPodcast` replaces it
+— lists holding the show *or any of its episodes*, which matters because a list
+of "best JRE episodes" holds episodes and never the show itself.
+
+**Why it is worth more than tidying.** A hand-written list is some of the only
+content on this site that exists nowhere else, and the only route to one was
+its author's profile — a weak path for a reader and weaker for a crawler. A
+show page is where somebody already is when they want it, and is a page search
+engines already fetch.
+
+**Two headings changed, and one is a divergence from the frame.** The frame
+says "Popular Lists"; the section now says "Lists featuring this show", because
+with one or two lists on the site "popular" claims a ranking that is not
+happening. **Flagged, not silently picked** — one word reverts it. "See all
+lists" went with the mock: there is no page listing every list for a show, and
+the button never had an `onClick`.
+
+**The top-rated page links back.** `/podcast/<id>/top-rated` and a hand-written
+list about the same show answer one query between them, so each now points at
+the other — this one ranked by what listeners scored, the list somebody's picks
+with their reasons. Sasha pushed back on the framing and was right to: nothing
+is penalised for having both, and the real mechanic is narrower (see the reply
+in that session).
+
+**Verified** against a scratch Postgres: a list of episodes is found for the
+show, so is a list holding the show itself, an unrelated list is not, Next
+listening never surfaces, the card carries the slug and the right "+N" when
+some items are not shown, an unknown show returns nothing rather than throwing,
+and the limit is honoured.
+
+**Not verified: either page on screen.** Both need Apple's API.
+
+---
+
 ### 2026-12-15 — "Best episodes of X" was invisible to Google
 
 - **Branch:** `main`

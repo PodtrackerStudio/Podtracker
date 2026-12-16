@@ -17,12 +17,12 @@ import { getPodcastRatingSummary } from "@/lib/ratingSummary";
 import { countRatedEpisodes } from "@/lib/topRatedEpisodes";
 import { getPodcastReviews } from "@/lib/subjectReviews";
 import { getPodcastFriendsActivity } from "@/lib/friendsActivity";
+import { getListsFeaturingPodcast } from "@/lib/podcastLists";
 import { usernameToPath } from "@/lib/routeParams";
 import { CoverHints } from "@/components/CoverHints";
 import { aggregateRatingSchema } from "@/lib/ratingScale";
 import { tierFromScore } from "@/lib/ratingTier";
 import { getViewerPodcastState } from "@/lib/viewerState";
-import { HAS_COMMUNITY_DATA } from "@/lib/community";
 import styles from "./podcast.module.css";
 import { artworkAt } from "@/lib/artwork";
 
@@ -34,16 +34,17 @@ import { artworkAt } from "@/lib/artwork";
 // "Read review" link pointing at episode 1109 of whatever show you were on.
 // It reads `Follow` now — see `getPodcastFriendsActivity`.
 
-const lists = [
-  { id: "l1", avatar: "/default-avatar.webp", title: "Good Self-help podcasts", author: "Ronnie", more: 8, gallery: ["/placeholder-cover.svg", "/placeholder-cover.svg", "/placeholder-cover.svg"] },
-  { id: "l2", avatar: "/default-avatar.webp", title: "Listens of the week", author: "JackM", more: 3, gallery: ["/placeholder-cover.svg", "/placeholder-cover.svg", "/placeholder-cover.svg"] },
-  { id: "l3", avatar: "/default-avatar.webp", title: "Helpful Advice (for me)", author: "Bullsfan1991", more: 11, gallery: ["/placeholder-cover.svg", "/placeholder-cover.svg", "/placeholder-cover.svg"] },
-];
+// "Popular Lists" was three invented people here — Ronnie, JackM,
+// Bullsfan1991 — each linking to `#`. It reads `List` now; see
+// `getListsFeaturingPodcast`.
 
 
-// `HAS_COMMUNITY_DATA` (imported above) gates everything needing a user base.
-// False renders Sasha's no-users design (Figma Frames 11 + 13); true restores
-// the with-users one (Frames 4 + 6).
+// **This page no longer consults `HAS_COMMUNITY_DATA` at all.** Every section
+// that needed a user base now gates on its own data — ratings on
+// `ratings.total`, the friends' strip on the viewer's follows, reviews on
+// there being reviews, lists on there being lists — which is the retirement
+// CLAUDE.md describes, finished here. A show with two ratings shows two
+// ratings rather than waiting for a site-wide switch.
 
 /**
  * Per-show titles and link previews.
@@ -122,7 +123,7 @@ export default async function PodcastPage({ params }: { params: Promise<{ id: st
   //   out visitor, which is also what the cached copy of this page renders:
   //   `force-static` leaves `cookies()` empty, so the strip cannot leak one
   //   person's follows into everybody's cached page.
-  const [podcast, stats, ratings, viewerState, ratedEpisodeCount, reviews, friendsActivity] =
+  const [podcast, stats, ratings, viewerState, ratedEpisodeCount, reviews, friendsActivity, featuringLists] =
     await Promise.all([
       getPodcastDetail(id),
       getPodcastCommunityStats(id),
@@ -131,6 +132,10 @@ export default async function PodcastPage({ params }: { params: Promise<{ id: st
       countRatedEpisodes(id),
       getPodcastReviews(id),
       getPodcastFriendsActivity(id),
+      // The lists that feature this show. Some of the only content on this
+      // site that exists nowhere else, and until now reachable only from its
+      // author's profile.
+      getListsFeaturingPodcast(id),
     ]);
   if (!podcast) notFound();
   const recentEpisodes = podcast.recentEpisodes;
@@ -406,8 +411,13 @@ export default async function PodcastPage({ params }: { params: Promise<{ id: st
           </Link>
         </section>
 
-        {HAS_COMMUNITY_DATA && (
-          <>
+        {/* **The HAS_COMMUNITY_DATA wrapper that used to be here is gone, and
+            it was hiding working code.** Both sections below already gate on
+            their own data, which is the pattern CLAUDE.md records — but they
+            sat inside the global flag as well, so neither has ever rendered.
+            The reviews section has carried a comment since 2026-11-23 saying
+            it was gated on having reviews rather than on the flag; that was
+            true of the condition and false of where the condition sat. */}
         {/* Real reviews of this show, gated on there being any rather than on
             HAS_COMMUNITY_DATA — the pattern CLAUDE.md records for retiring
             that flag section by section. Two reviews show two reviews.
@@ -451,35 +461,43 @@ export default async function PodcastPage({ params }: { params: Promise<{ id: st
           </>
         )}
 
-        <hr className="divider" />
+        {/* Gated on there being a list, like everything else on this page now. */}
+        {featuringLists.length > 0 && (
+          <>
+            <hr className="divider" />
 
-        <section>
-          <h2 className={styles.sectionTitle}>Popular Lists</h2>
+            <section>
+          {/* **The frame says "Popular Lists"; this says what it shows.**
+              With one or two lists on the site, "popular" claims a ranking
+              that is not happening — these are simply the lists holding this
+              show, newest-and-most-liked first. Flagged rather than changed
+              silently; say the word and it goes back to the frame's wording.
+
+              "See all lists" went with the mock: there is no page listing
+              every list for a show, and the button never had an onClick. */}
+          <h2 className={styles.sectionTitle}>Lists featuring this show</h2>
           <div className={styles.listsList}>
-            {lists.map((l) => (
-              <Link className={styles.listCard} href="#" key={l.id}>
+            {featuringLists.map((l) => (
+              <Link className={styles.listCard} href={l.href} key={l.id}>
                 <div className={styles.listCardLeft}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img loading="lazy" decoding="async" className={styles.listAvatar} src={l.avatar} alt="" />
+                  <img loading="lazy" decoding="async" className={styles.listAvatar} src={l.authorAvatarUrl} alt="" />
                   <div>
                     <div className={styles.listInfoTitle}>{l.title}</div>
-                    <div className={styles.listInfoAuthor}>{l.author}</div>
+                    <div className={styles.listInfoAuthor}>{l.authorName}</div>
                   </div>
                 </div>
                 <div className={styles.listGallery}>
-                  {l.gallery.map((src) => (
+                  {l.gallery.map((src, i) => (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img loading="lazy" decoding="async" className={styles.listGalleryImg} src={artworkAt(src, 64)} alt="" key={src} />
+                    <img loading="lazy" decoding="async" className={styles.listGalleryImg} src={artworkAt(src, 64)} alt="" key={`${l.id}-${i}`} />
                   ))}
-                  <div className={styles.listGalleryMore}>+{l.more}</div>
+                  {l.more > 0 && <div className={styles.listGalleryMore}>+{l.more}</div>}
                 </div>
               </Link>
             ))}
-          </div>
-          <div className={styles.seeMoreRow}>
-            <button className={styles.btnSeeMore}>See all lists</button>
-          </div>
-        </section>
+              </div>
+            </section>
           </>
         )}
 
