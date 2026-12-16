@@ -7,7 +7,7 @@ import { HAS_COMMUNITY_DATA } from "@/lib/community";
 import { getTrendingEpisodes } from "@/lib/trendingEpisodes";
 import { getPopularPodcasts } from "@/lib/popularPodcasts";
 import styles from "./explore.module.css";
-import { artworkAt } from "@/lib/artwork";
+import { artworkSrcSet } from "@/lib/artwork";
 import { CoverHints } from "@/components/CoverHints";
 
 export const metadata: Metadata = {
@@ -91,11 +91,15 @@ export default async function ExplorePage() {
                     by the preload scanner — which is the slowest way to load
                     the first thing somebody sees. Everything past it stays
                     lazy. */}
+                {/* srcset, not one fixed size: these cards are ~123px at
+                    eight columns and ~155px at four, and a screen past 2x
+                    needs more than the single 300px `artworkAt` would pick.
+                    The browser knows both numbers; we do not. */}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   loading={i < 8 ? "eager" : "lazy"}
                   decoding="async"
-                  src={artworkAt(p.artworkUrl, 150)}
+                  {...artworkSrcSet(p.artworkUrl, 150)}
                   alt="Podcast cover"
                 />
                 <div className={styles.hoverCard}>
@@ -126,8 +130,9 @@ export default async function ExplorePage() {
           <div className={styles.episodeGrid}>
             {trendingEpisodes.map((ep) => (
               <Link className={styles.episodeThumb} href={ep.href} key={ep.id}>
+                {/* Same grid, same sizes — see the note above. */}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img loading="lazy" decoding="async" src={artworkAt(ep.artworkUrl, 150)} alt="Episode thumbnail" />
+                <img loading="lazy" decoding="async" {...artworkSrcSet(ep.artworkUrl, 150)} alt="Episode thumbnail" />
                 <div className={styles.playOverlay}>
                   <PlayIcon />
                 </div>

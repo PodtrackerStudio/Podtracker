@@ -71,3 +71,54 @@ export function artworkOrigin(url: string | null | undefined): string | null {
     return null;
   }
 }
+
+/**
+ * The same cover at several widths, for a `srcset`.
+ *
+ * **Why this exists.** `artworkAt` has to assume a pixel ratio, and it assumes
+ * 2. That is right for most screens and wrong for two common cases: a 3×
+ * phone, and Windows display scaling, where 150% on an already-dense panel
+ * puts the effective ratio well past 2. A cover asked for at 150 CSS pixels
+ * then arrives as a 300px image on a box that wanted 370, and it reads soft —
+ * which is exactly the "a bit blurry" Sasha saw on Explore's top row, where
+ * the grid also widens to 155px cards between breakpoints.
+ *
+ * Guessing a higher fixed size is the wrong fix: it costs every visitor the
+ * bytes so that the densest screen is happy. `srcset` is the mechanism built
+ * for this — the browser knows its own pixel ratio and the box's real width,
+ * and picks. A 1× laptop still downloads the small one.
+ *
+ * **Only sizes already proven to work are offered.** The candidates come from
+ * `STEPS`, the same ladder `artworkAt` picks from, and Apple and imgix already
+ * serve every one of them today. Nothing here asks a CDN for a size the site
+ * has not been requesting all along.
+ *
+ * A host neither resizer understands returns one unchanged URL and no srcset,
+ * because offering the same file at two widths would tell the browser a lie.
+ */
+export function artworkSrcSet(
+  url: string | null | undefined,
+  cssPixels: number,
+): { src: string; srcSet?: string; sizes?: string } {
+  const src = artworkAt(url, cssPixels);
+  if (!url || src === url) return { src };
+
+  // Everything from the size `artworkAt` would have chosen upwards: that one
+  // covers a 2× screen, the larger ones cover denser screens and the wider
+  // cards a fluid grid produces between breakpoints.
+  const from = STEPS.findIndex((s) => s >= cssPixels * 2);
+  const candidates = STEPS.slice(from === -1 ? STEPS.length - 1 : from);
+
+  const entries = candidates
+    .map((size) => {
+      const at = artworkAt(url, Math.ceil(size / 2));
+      return at === url ? null : `${at} ${size}w`;
+    })
+    .filter((entry): entry is string => entry !== null);
+
+  // One candidate is no choice at all, and a one-entry srcset only adds bytes
+  // to the HTML.
+  if (entries.length < 2) return { src };
+
+  return { src, srcSet: entries.join(", "), sizes: `${cssPixels}px` };
+}

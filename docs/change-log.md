@@ -71,6 +71,59 @@ rejected. This is the part that saves the most time later.
 
 ## Entries
 
+### 2026-12-16 — Explore's cover thumbnails were soft on dense screens
+
+- **Branch:** `main`
+- **Reported by:** Sasha — "the thumbnails are a bit blurry on the top podcasts
+  of today page".
+- **Status:** Complete. The helper is unit-tested; the page itself is
+  unrendered here (Apple's charts are unreachable from this container).
+
+**The pipeline was not broken**, which is worth recording so nobody goes
+looking again. Traced the whole path and tested it against seven real Apple URL
+shapes: `getPopularPodcasts` rewrites the chart's `artworkUrl100` to 600, and
+`artworkAt(url, 150)` brings it to **300**. Every standard shape lands there
+correctly.
+
+**300 is simply marginal.** `artworkAt` assumes a pixel ratio of 2, and the
+grid is fluid:
+
+| columns | breakpoint | card width | needs at 2x | served |
+|---|---|---|---|---|
+| 8 | default | ~123px | 246 | 300 |
+| 6 | ≤1000px | ~149px | 297 | 300 |
+| 4 | ≤?    | ~155px | 310 | **300** |
+
+So it is already short in one band at 2×, and short everywhere past it — which
+is the common case on Windows, where 150% display scaling pushes the effective
+ratio well above 2. A 300px file in a box that wants 370 reads exactly as
+"a bit blurry".
+
+**Fixed with `srcset` rather than a bigger fixed size.** Guessing higher costs
+every visitor the bytes so the densest screen is happy, and the 2026-11-18 work
+exists precisely because images were 75–80% of every page. `srcset` is the
+mechanism for this: the browser knows its own pixel ratio and the box's real
+width, and picks. A 1× laptop still downloads the 300.
+
+`artworkSrcSet` offers only sizes from the existing `STEPS` ladder, so no CDN
+is asked for a size the site has not been requesting all along — **a 400 step
+was considered and rejected**, because Apple's acceptance of an arbitrary size
+cannot be checked from this container and a wrong guess breaks every cover.
+
+A host neither resizer understands returns one URL and no srcset, because
+offering the same file at two widths tells the browser a lie.
+
+**Verified** by unit test: Explore's grid offers 300w and 600w with 300 still
+the default `src`; a cover already at the top step gets no srcset, since one
+candidate is no choice; an unresizable host gets one URL; null, undefined and
+empty are safe; imgix covers get a srcset too.
+
+**Untouched:** `/explore/top-podcasts` already asks for 250, which lands on 600
+for a 200px card — sharp at any ratio, and the helper correctly declines to add
+a pointless srcset there.
+
+---
+
 ### 2026-12-16 — A show page lists reviews of the show and of its episodes together
 
 - **Branch:** `main`
