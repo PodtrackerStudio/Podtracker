@@ -71,6 +71,37 @@ rejected. This is the part that saves the most time later.
 
 ## Entries
 
+### 2026-12-16 — Google Search Console verification file
+
+- **Branch:** `main`
+- **Requested by:** Sasha, mid-flow in Search Console's verify-ownership
+  dialog.
+- **Status:** File committed and proven to serve. **Verification itself is
+  Sasha's click**, and the property may be on the wrong host — see below.
+
+`public/google3513383c8a2c0b4e.html`, holding the one line Google's file
+carries: `google-site-verification: <filename>`. Anything in `public/` is
+served from the site root, so Google fetches it at
+`/google3513383c8a2c0b4e.html`.
+
+**Checked rather than assumed**, because the proxy rewrites GETs: the path is
+not in `CACHEABLE`, so it passes straight through. Served a real build and
+fetched it — 200, correct body, no rewrite in the log.
+
+**Do not delete it.** Google re-checks periodically and the property is lost if
+the file goes.
+
+**The property may be on the wrong host.** Sasha is verifying
+`https://www.podtracker.studio/`, while the address bar in his other
+screenshots shows `podtracker.studio` without the `www`. Canonical URLs come
+from `NEXT_PUBLIC_SITE_URL`, which is set in Vercel and cannot be read from
+here, so which host the pages call canonical is unknown. If they are the
+apex and the property is `www`, Search Console will verify happily and then
+report almost nothing, because Google attributes to the canonical. Raised with
+him; the same file verifies both, so adding the second property costs nothing.
+
+---
+
 ### 2026-12-16 — The blurry thumbnails were `MediaThumbCard`, not Explore
 
 - **Branch:** `main`
