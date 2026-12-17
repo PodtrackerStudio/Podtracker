@@ -245,6 +245,13 @@ The Discord bot's `/funnel` reads both (`src/lib/funnel.ts`).
 - **Rate limits:** `guardAuth` / `rateLimitDurable` (Postgres) on anything that
   takes a password or sends email; `guardWrite` (in memory) on signed-in writes.
   A new write route needs one.
+- **`public/<key>.txt` and `INDEXNOW_KEY` are the one "key" here that is meant
+  to be public.** IndexNow proves control of a host by having you publish the
+  key at that path, so the file has to stay readable and committed — it is not
+  a leaked secret, and deleting it silently stops every submission. The
+  constant in `src/lib/indexNow.ts` and the filename must match;
+  `npm run check:indexnow` is what tells you, since submission failures are
+  swallowed on purpose.
 
 ## Known gaps — do NOT "fix" these
 

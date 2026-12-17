@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { ensurePodcast, ensureEpisode } from "@/lib/ensureRecords";
 import { RatingTier } from "@/generated/prisma/enums";
 import { guardWrite, tooManyRequests } from "@/lib/rateLimit";
+import { submitToIndexNow } from "@/lib/indexNow";
 
 const TIERS = new Set<string>(Object.values(RatingTier));
 
@@ -78,6 +79,17 @@ export async function POST(request: Request) {
         return created;
       });
 
+      // **Only a review, never a bare rating.** A rating moves an average; a
+      // review adds text, which is the thing a crawler came for. The episode
+      // page goes too, because it renders the review as well as its own page.
+      //
+      // The path is built here rather than with `episodeHref`, which hashes
+      // the raw RSS guid — `episodeKey` arrived already hashed, straight off
+      // the URL, so passing it through would hash it twice and submit a 404.
+      if (reviewText) {
+        submitToIndexNow([`/review/${entry.id}`, `/podcast/${externalId}/episode/${episodeKey}`]);
+      }
+
       return NextResponse.json({ ok: true, target: "episode", logEntryId: entry.id, rated: Boolean(tier) });
     }
 
@@ -96,6 +108,11 @@ export async function POST(request: Request) {
       }
       return created;
     });
+
+    // Same rule as the episode branch: text, not a tier. The show page is
+    // submitted with it because a show's reviews now include its episodes' —
+    // see lib/subjectReviews.ts.
+    if (reviewText) submitToIndexNow([`/review/${entry.id}`, `/podcast/${externalId}`]);
 
     return NextResponse.json({ ok: true, target: "podcast", logEntryId: entry.id, rated: Boolean(tier) });
   } catch {

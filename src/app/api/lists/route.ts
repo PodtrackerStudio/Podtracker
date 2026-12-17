@@ -6,6 +6,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { ensurePodcast, ensureEpisode } from "@/lib/ensureRecords";
 import { avatarSrc } from "@/lib/avatar";
 import { guardWrite, tooManyRequests } from "@/lib/rateLimit";
+import { submitToIndexNow } from "@/lib/indexNow";
 
 /** How many covers the picker stacks on a row before it shows a "+N". */
 const COVERS_PER_ROW = 4;
@@ -156,6 +157,12 @@ export async function POST(request: Request) {
       select: { id: true, slug: true },
     });
 
+    // A page that has just come into existence and that nothing links to yet,
+    // which is the case IndexNow is for. The sitemap would carry it eventually;
+    // this is the same news, sooner. Never a watchlist — those are made by
+    // `/api/next-listening`, not here.
+    submitToIndexNow([listPath(list)]);
+
     // `path` so the form lands on the readable URL rather than the id, which
     // would only redirect. `id` stays for anything already reading it.
     return NextResponse.json({ ok: true, id: list.id, path: listPath(list) });
@@ -232,6 +239,10 @@ export async function PATCH(request: Request) {
       const path = listPath(list);
       revalidatePath(path);
       revalidatePath(`/cached${path}`);
+      // The title and description are the page's indexable text, so a rewrite
+      // is worth re-crawling. `updateMany` above already excluded watchlists,
+      // which are `noindex` and must never be submitted.
+      submitToIndexNow([path]);
     }
 
     return NextResponse.json({ ok: true });

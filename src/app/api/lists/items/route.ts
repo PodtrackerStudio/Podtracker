@@ -4,6 +4,8 @@ import { getCurrentUser } from "@/lib/auth";
 import { ensurePodcast, ensureEpisode } from "@/lib/ensureRecords";
 import { appendListItem } from "@/lib/lists";
 import { guardWrite, tooManyRequests } from "@/lib/rateLimit";
+import { listPath } from "@/lib/listSlug";
+import { submitToIndexNow } from "@/lib/indexNow";
 
 /**
  * Add one show or episode to a list the user already made.
@@ -24,7 +26,10 @@ export async function POST(request: Request) {
 
   const list = await db.list.findUnique({
     where: { id: String(listId) },
-    select: { id: true, userId: true, isWatchlist: true },
+    // `slug` only so the IndexNow submission below can name the page by its
+    // real URL — the id URL only redirects, and submitting a redirect wastes
+    // the hint.
+    select: { id: true, slug: true, userId: true, isWatchlist: true },
   });
   if (!list) return NextResponse.json({ error: "That list no longer exists." }, { status: 404 });
   if (list.userId !== user.id) return NextResponse.json({ error: "That isn't your list." }, { status: 403 });
@@ -45,6 +50,10 @@ export async function POST(request: Request) {
     }
 
     const { added } = await appendListItem(list.id, { podcastId, episodeId });
+    // Only when something actually landed — re-adding a title already on the
+    // list changes nothing to re-crawl. Building a list is many of these in a
+    // row, all naming the same page; `submitToIndexNow` collapses them.
+    if (added) submitToIndexNow([listPath(list)]);
     return NextResponse.json({ ok: true, added: true, alreadyThere: !added });
   } catch {
     return NextResponse.json({ error: "Could not add that." }, { status: 502 });

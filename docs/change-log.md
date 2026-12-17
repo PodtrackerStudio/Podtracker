@@ -71,6 +71,96 @@ rejected. This is the part that saves the most time later.
 
 ## Entries
 
+### 2026-12-17 — IndexNow: pushing new pages to Bing instead of waiting
+
+- **Branch:** `main`
+- **Requested by:** Sasha, from a list of three SEO suggestions — "sure you can
+  do the indexnow". The other two were scoped and not built; see below.
+- **Status:** Shipped and verified locally. **The Bing Webmaster Tools account
+  is still Sasha's to set up** — that half cannot be done from code.
+
+A sitemap is a standing offer that an engine gets to when it gets to it.
+IndexNow is a push: one POST naming the URLs that just changed. Bing, Yandex,
+Seznam and Naver read the same endpoint, so one call reaches all of them.
+**Google does not take part**, so this is in addition to `sitemap.ts`, never
+instead of it.
+
+**What was added**
+
+- `src/lib/indexNow.ts` — `INDEXNOW_KEY`, `indexNowPayload()` (pure, so the URL
+  building is testable without a network call) and `submitToIndexNow()`.
+- `public/e73db9a47798bdba05347e8badb9f35b.txt` — the key file the engine
+  fetches to confirm we control the host.
+- `scripts/check-indexnow.mjs`, wired up as `npm run check:indexnow`.
+- Submissions from four places: list created, list renamed or re-described,
+  an item added to a list, and a **review** published (show or episode).
+
+**The decisions worth knowing**
+
+- **The key is not a secret**, and a future session must not "fix" it by
+  deleting it. The protocol works by publishing it. Noted in CLAUDE.md under
+  the security rules for exactly that reason, since that section otherwise
+  reads as "no keys in the repo".
+- **Ratings do not submit, reviews do.** A tier moves an average; a review adds
+  text, which is what a crawler came for. Submitting a bare log entry would
+  hand an engine a page with nothing on it.
+- **Repeat submissions are collapsed for ten minutes**, in memory. Building the
+  Joe Rogan list fired twenty-one `POST /api/lists/items` calls, every one of
+  them changing the same page — without this it would send that URL twenty-one
+  times in two minutes, which is the behaviour IndexNow's own documentation
+  asks submitters not to have. Per instance, so a second one can repeat a URL;
+  a handful of duplicates is well inside tolerance and beats a database round
+  trip for a crawl hint.
+- **Watchlists are never submitted.** `/list/<slug>` is `noindex` when
+  `isWatchlist`, and submitting a noindex URL counts against the host.
+- **`after()` from `next/server`**, not a dangling promise. Without it the work
+  is abandoned when the response is sent and the request is killed mid-flight.
+- **Failures are swallowed.** A crawl hint is not worth failing a write over —
+  without this, creating a list would 502 because Bing was having a bad
+  afternoon. The cost is that a broken setup is invisible, which is the entire
+  reason `check:indexnow` exists.
+
+**One bug caught before it shipped.** The first version built the episode URL
+with `episodeHref(externalId, episodeKey)`. That helper takes the **raw RSS
+guid** and hashes it, but `episodeKey` arrives already hashed, straight off the
+URL — so it would have hashed twice and submitted a 404 to every search engine
+that takes part. The path is built directly instead, with a comment saying why.
+
+**Verified**
+
+- 11 assertions on `indexNowPayload`: absolute URLs, the right host, the repeat
+  window, duplicates within one call, and refusals — `https://evil.test/x`,
+  `//evil.test/x`, `/podcast/../../etc`, a bare relative path, a localhost
+  origin, plain http, an unparseable origin.
+- `check:indexnow` proven to fail, with the stray filename named, when the key
+  file is renamed; exit code 1 on drift and 0 when correct.
+- The key file served from a real `next build && next start`: 200,
+  `text/plain`, exact contents, and not blocked by `robots.txt`.
+- `npx tsc --noEmit` and `npm run lint` clean (two pre-existing `<img>`
+  warnings in `SiteNav.tsx`, untouched).
+
+**Follow-ups**
+
+- **Sasha:** Bing Webmaster Tools has an "Import from Google Search Console"
+  button that carries the sitemap across. Then
+  `npm run check:indexnow https://www.podtracker.studio` to confirm the live
+  key file and get a real status code back from the endpoint.
+- **Not built, deliberately.** The same list asked for genre hub pages titled
+  "Best true crime podcasts, **rated by listeners**". Two problems: genres were
+  cut from the MVP and `/genres` is `noindex` on purpose, and there are no
+  listener ratings to rank by — a page claiming them would be exactly the
+  "placeholder names end up live" failure this repo already warns about. An
+  honest version ranked on Apple's charts is buildable (`popularPodcasts.ts`
+  already notes the charts take a genre), and it needs Sasha's go-ahead plus a
+  frame.
+- **Also not built.** The same list asked for alt text on all artwork and fixed
+  width/height. Audited: only two images on the site have placeholder alt text
+  (`alt="Podcast cover"`, `alt="Episode thumbnail"`, both on Explore) and the
+  grids already reserve space with `aspect-ratio`, which is the correct fix for
+  fluid images. Blanket alt text would make screen readers announce each title
+  twice. Small job, not done yet.
+
+
 ### 2026-12-17 — Open Graph share cards for the homepage and lists
 
 - **Branch:** `main`
