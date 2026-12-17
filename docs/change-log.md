@@ -71,6 +71,79 @@ rejected. This is the part that saves the most time later.
 
 ## Entries
 
+### 2026-12-17 — Open Graph share cards for the homepage and lists
+
+- **Branch:** `main`
+- **Requested by:** Sasha — "build the og images… start with the list and
+  homepage", after asking what an OG image even is.
+- **Status:** Shipped. Both cards render and were fetched as PNGs from a real
+  `next build && next start`. **Not from a Figma frame** — see below.
+
+When a link is pasted into X, Discord, iMessage or a YouTube description, that
+platform fetches the page and looks for `og:image`. Show, episode and person
+pages already supplied one (their artwork). The homepage and list pages did
+not — and those are precisely the two links Sasha is about to put in a video
+description and a social post.
+
+**What was added**
+
+- `src/lib/og/card.ts` — shared constants for both cards: `CARD`
+  (1200x630), `COLORS` (hex literals, because Satori has no CSS variables),
+  `serif()` which reads the brand font off disk, and `covers()` which
+  pre-fetches artwork into data URIs.
+- `src/app/opengraph-image.tsx` — the site-wide default. The wordmark, the
+  tagline, and the five rating-tier colours as pills. Because it sits on the
+  root it is inherited by every page that doesn't set its own.
+- `src/app/list/[id]/opengraph-image.tsx` — the list's title (shrinking at 46
+  and 28 characters), `a list by <owner> · N picks`, and up to four covers.
+
+**Three things that are not obvious and cost time**
+
+1. **Satori cannot read WOFF2.** The site's fonts are all `.woff2` (self-hosted
+   since 2026-12-06), so the serif was converted to TTF with `fontTools` and
+   committed as `src/lib/og/pt-serif-caption-400.ttf`. It must **not** go in
+   `public/` — nothing should serve it — and `next.config.ts` needs an
+   `outputFileTracingIncludes` entry per route or the deployed function has no
+   font and falls back to a default sans. The Discord card already had the same
+   entry for the same reason.
+2. **The list page names its card explicitly** rather than relying on the file
+   convention. A signed-out visitor — which every crawler and link previewer
+   is — gets the page through `/cached/[...path]` (see `src/proxy.ts`), where a
+   segment-scoped `opengraph-image.tsx` never applies. `generateMetadata` points
+   at the same generated route, which works down both paths. The homepage needed
+   no such entry only because it inherits the **root** card.
+3. **`layout.tsx` was pinning `icon.png` to every page.** That was a deliberate
+   stopgap when the only image available was a 561px square, but being on the
+   root layout it was inherited everywhere and would have **overridden** the new
+   cards. Removed. `twitter.card` went `summary` → `summary_large_image` to
+   match, and `/person/[slug]` gained an explicit `summary` of its own so its
+   square avatar isn't stretched into a wide frame — show and episode pages
+   already had one.
+
+**Verified, not assumed.** Precedence was tested against a seeded scratch
+database on a production build: the homepage resolves to `/opengraph-image`,
+the list to `/list/<slug>/opengraph-image`, `/person/joe-rogan` still keeps its
+avatar, and `twitter:card` reads `summary_large_image`. Both PNGs downloaded at
+1200x630.
+
+**No Figma frame exists for these.** Sasha's frames cover the site, not its
+link previews, so this layout is the one thing on the site that was not handed
+over. Flagged here rather than slipped in: it reuses the page background, the
+brand serif and the five tier colours, and nothing else was invented. If he
+wants them designed properly, the two files are small and self-contained.
+
+**Follow-ups**
+
+- Review, episode and top-rated pages still have no purpose-made card. Show
+  and episode pages fall back to square artwork, which reads fine in a small
+  card; `/review/<id>` and `/podcast/<id>/top-rated` now inherit the site-wide
+  default rather than nothing, which is an improvement but not a real card.
+- The covers on the list card could not be exercised in this container —
+  Apple's CDN is unreachable from here — so only the fallback path (the tier
+  bar, when no cover loads) was seen rendered. The fetch helper drops failures
+  rather than throwing, which is what that fallback proves.
+
+
 ### 2026-12-16 — Google Search Console verification file
 
 - **Branch:** `main`

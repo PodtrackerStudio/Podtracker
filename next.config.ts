@@ -6,6 +6,12 @@ const nextConfig: NextConfig = {
   // without this the fonts would be missing from the deployed function.
   outputFileTracingIncludes: {
     "/api/discord": ["./src/lib/discord/fonts/*.ttf"],
+    // The share cards read the site's serif from disk at render time. Same
+    // reason as the Discord fonts above: a path built from process.cwd() is
+    // not traced automatically, so without this the font is missing from the
+    // deployed function and every card falls back to a default sans.
+    "/opengraph-image": ["./src/lib/og/*.ttf"],
+    "/list/[id]/opengraph-image": ["./src/lib/og/*.ttf"],
   },
 
   // Security headers on every response. Vercel adds HSTS by itself; until

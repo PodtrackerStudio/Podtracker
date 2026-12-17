@@ -70,7 +70,26 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
     // Always the slug, whichever spelling was requested — the point of a
     // canonical is that both URLs credit one page.
     alternates: { canonical: listPath(list) },
-    openGraph: { type: "article", title: list.title, description, url: listPath(list) },
+    openGraph: {
+      type: "article",
+      title: list.title,
+      description,
+      url: listPath(list),
+      // **Named explicitly rather than left to `opengraph-image.tsx`.** A
+      // signed-out visitor — which every link previewer and crawler is — gets
+      // this page through `/cached/[...path]` (see src/proxy.ts), and the file
+      // convention is scoped to *this* segment, so it never reaches them.
+      // Pointing at the same generated route works down both paths.
+      images: [{ url: `${listPath(list)}/opengraph-image`, width: 1200, height: 630, alt: list.title }],
+    },
+    // The generated card is a real 1200x630, so the wide card is right here —
+    // unlike show and episode pages, whose artwork is square.
+    twitter: {
+      card: "summary_large_image",
+      title: list.title,
+      description,
+      images: [`${listPath(list)}/opengraph-image`],
+    },
   };
 }
 

@@ -89,6 +89,15 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
       url: `/person/${slug}`,
       images: creator.avatarUrl ? [{ url: creator.avatarUrl, alt: creator.name }] : undefined,
     },
+    // `summary`, overriding the root layout's `summary_large_image`, for the
+    // same reason show and episode pages do: an avatar is square, and the wide
+    // card crops a square badly.
+    twitter: {
+      card: "summary",
+      title,
+      description,
+      images: creator.avatarUrl ? [creator.avatarUrl] : undefined,
+    },
   };
 }
 

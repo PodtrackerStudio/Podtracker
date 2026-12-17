@@ -62,22 +62,20 @@ export const metadata: Metadata = {
     title: "Podtracker — track, rate and review the podcasts you listen to",
     description: SITE_DESCRIPTION,
     url: "/",
-    // `icon.png` is a 561px square standing in for a proper share image. It is
-    // the wrong shape — these cards want 1200×630 — so the crop is not what a
-    // designer would choose, but a card with the mark on it beats a card with
-    // an empty grey rectangle. Replacing this needs a Figma export, so it is
-    // Sasha's; drop a 1200×630 file in and point both entries at it.
-    images: [{ url: "/icon.png", width: 561, height: 561, alt: "Podtracker" }],
+    // **No `images` here on purpose.** This used to pin `icon.png`, a 561px
+    // square, to every page — and being on the root layout it was inherited
+    // everywhere and beat the generated cards. `opengraph-image.tsx` beside
+    // this file supplies a real 1200x630 card now, and a page that wants its
+    // own still overrides it from `generateMetadata`.
   },
   twitter: {
-    // Deliberately `summary`, not `summary_large_image`: the only image
-    // available is square, and the large card stretches a square into a wide
-    // frame badly. Show and episode pages override nothing here — their
-    // artwork is square too and reads correctly in the small card.
-    card: "summary",
+    // `summary_large_image` now that the default image really is 1200x630. It
+    // was `summary` because the only image was a square icon, which the large
+    // card stretches badly. Show and episode pages, whose artwork is still
+    // square, set `summary` back for themselves.
+    card: "summary_large_image",
     title: "Podtracker",
     description: SITE_DESCRIPTION,
-    images: ["/icon.png"],
   },
 };
 
