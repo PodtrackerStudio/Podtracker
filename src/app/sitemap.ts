@@ -17,7 +17,12 @@ const STATIC_PATHS = [
   { path: "/donate", priority: 0.3, changeFrequency: "yearly" as const },
   { path: "/terms", priority: 0.2, changeFrequency: "yearly" as const },
   { path: "/privacy", priority: 0.2, changeFrequency: "yearly" as const },
-  { path: "/login", priority: 0.3, changeFrequency: "yearly" as const },
+  // **`/login` is deliberately absent.** It sets `robots: { index: false }`,
+  // and a sitemap is a list of pages you are asking to have indexed — listing
+  // one that refuses is a contradiction Search Console reports as "Submitted
+  // URL marked 'noindex'". The noindex is the right call for a page that is a
+  // form and nothing else; the sitemap entry was the mistake. `/signup` stays
+  // because it is indexable and is a real entry point.
   { path: "/signup", priority: 0.5, changeFrequency: "yearly" as const },
 ];
 

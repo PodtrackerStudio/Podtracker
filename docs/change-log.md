@@ -71,6 +71,69 @@ rejected. This is the part that saves the most time later.
 
 ## Entries
 
+### 2026-12-18 — SEO audit of three suggestions; one real bug fixed
+
+- **Branch:** `main`
+- **Requested by:** Sasha, pasting three more SEO suggestions and asking "how
+  about these".
+- **Status:** Audited all three against the code. Two were already done. One
+  contained a genuine bug, now fixed, plus one thin page title.
+
+**1. `PodcastSeries` / `PodcastEpisode` with `aggregateRating` — already
+done.** Show pages emit `PodcastSeries`, episode pages `PodcastEpisode`, and
+both carry `aggregateRating` from `aggregateRatingSchema()` in
+`lib/ratingScale.ts`, which returns `undefined` until something scoreable has
+been rated — Google rejects an aggregate with nothing behind it, and the page
+shows no average then either. `ratingCount` is `scored`, not `total`, because
+Didn't finish is in the bars but not the average. Nothing to add. Testing two
+live URLs in the Rich Results Test is Sasha's, in his browser.
+
+**2. Per-page titles and descriptions — already done but for one page.** Every
+`page.tsx` has its own `generateMetadata` except the landing page, which
+correctly takes the root default. Shows read "&lt;Show> — ratings and episode
+reviews", episodes "&lt;Episode> — &lt;Show>", reviews "&lt;author>'s review of
+&lt;subject>", all suffixed "· Podtracker" by the root template.
+
+The exception was `/user/[username]`, whose title was the bare display name —
+a result reading "Sasha · Podtracker" says neither what the page holds nor why
+to click it. Now "&lt;name> — podcast ratings and reviews", phrased like the
+show pages.
+
+**Not done, deliberately:** the suggestion's example format
+`"&lt;Episode> — &lt;Show> Reviews | Podtracker"` adds a word this site cannot
+afford. A real episode title already runs to 58 characters
+("#2342 - Jim Norton — The Joe Rogan Experience · Podtracker") against
+Google's ~60 truncation; adding "Reviews" makes it 66, and what gets cut is
+the brand name at the end. Generic advice that does not survive contact with
+real podcast titles.
+
+**3. robots.txt and sitemap.xml — one real contradiction, fixed.**
+
+`/login` set `robots: { index: false }` **and** was listed in the sitemap. A
+sitemap is a list of pages you are asking to have indexed, so that pair is a
+contradiction Search Console reports as "Submitted URL marked 'noindex'" —
+Sasha would have seen it as a red item on his first real look at the Pages
+report. The noindex is the right call for a page that is a form and nothing
+else, so the sitemap entry was the mistake and it is gone. `/signup` stays: it
+is indexable and a genuine entry point.
+
+Everything else in that suggestion was already correct, and two parts are
+worth not "fixing" later:
+
+- **`/search` is `noindex` at the page level, not disallowed in robots.txt,
+  and that is deliberate.** A disallowed page cannot be crawled, so Google
+  never sees the noindex and can still index it from links. Crawlable +
+  noindex is the combination that actually keeps it out.
+- **`/settings` is disallowed**, and the auth-only pages with it. Public show,
+  episode, list, review, top-rated and profile pages are all in the sitemap.
+
+Cross-checked every static sitemap path against its own robots directive;
+`/login` was the only mismatch.
+
+**Verified:** `npx tsc --noEmit` and `npm run lint` clean (the two
+pre-existing `<img>` warnings in `SiteNav.tsx`, untouched).
+
+
 ### 2026-12-17 — IndexNow: pushing new pages to Bing instead of waiting
 
 - **Branch:** `main`

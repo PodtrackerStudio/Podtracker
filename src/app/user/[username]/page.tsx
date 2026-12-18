@@ -140,11 +140,16 @@ export async function generateMetadata({ params }: { params: Promise<{ username:
   const name = profile.displayName || profile.username;
   const bio = profile.bio?.replace(/\s+/g, " ").trim();
 
+  // The bare display name said nothing: a result reading "Sasha · Podtracker"
+  // tells a searcher neither what the page holds nor why to click it. Phrased
+  // like the show pages' "— ratings and episode reviews", for the same reason.
+  const title = `${name} — podcast ratings and reviews`;
+
   return {
-    title: name,
+    title,
     description: bio || `${name}'s podcast ratings, reviews and diary on Podtracker.`,
     alternates: { canonical: `/user/${usernameToPath(username)}` },
-    openGraph: { type: "profile", title: name, description: bio, url: `/user/${usernameToPath(username)}` },
+    openGraph: { type: "profile", title, description: bio, url: `/user/${usernameToPath(username)}` },
   };
 }
 
