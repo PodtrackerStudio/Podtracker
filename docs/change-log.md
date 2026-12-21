@@ -71,6 +71,78 @@ rejected. This is the part that saves the most time later.
 
 ## Entries
 
+### 2026-12-21 — An episode that left its feed no longer 404s
+
+- **Branch:** `main`
+- **Reported by:** Sasha — an episode he had added to **Next listening** showed
+  "We couldn't find that" when he clicked its own tile.
+  `/podcast/1537788786/episode/b8150fa815e1`.
+- **Status:** Fixed. The database fallback is tested against a real Postgres;
+  the live case is not reproducible from this container.
+
+**What was happening.** Episode pages are built entirely from the show's live
+RSS feed. An episode that leaves the feed therefore left the site with it —
+including one somebody here had rated, reviewed or queued. Shows that publish
+only their recent episodes do this constantly, and a subscriber-only show is
+paywalled outright.
+
+The diagnosis was unambiguous because `episodeDetail.ts` already separates its
+three outcomes carefully: Apple failing and the feed host failing both return
+`unavailable` after two retries, and only a feed that **loaded and did not
+contain the episode** returns `not-found`. Sasha got the `not-found` page, so
+nothing was down — the episode was genuinely gone from the feed.
+
+Meanwhile its title, description, artwork, duration and publish date were
+sitting in the `Episode` table the whole time, because `ensureEpisode` had
+stored them when he queued it.
+
+**Two gaps, not one**
+
+- `recoverFromHint` already existed for this, but it rebuilds the episode from
+  Apple's search using a `?t=` title hint — and **only Podtracker's own search
+  produces links carrying that hint.** A link from a list, the diary or Next
+  listening has none, so it had no recovery at all.
+- `episodeDetail.ts` **never touched the database.** Not once. So the site
+  could not use what it had already stored.
+
+**The fix.** `loadEpisodeDetail` now tries the feed and, on `not-found` alone,
+falls back to the stored row. `episodeFromFeed` is the old function, unchanged.
+
+**`unavailable` deliberately does not fall through.** That is an outage, and
+the right answer to an outage is the retry the error page invites — not a page
+quietly assembled from older data with nothing on it saying so.
+
+**No visible notice**, because nothing visibly differs: every field the page
+renders is in the table. Previous/Next come back null, which the page already
+handles (the first and last episodes of any feed have null neighbours). Adding
+a banner would have been inventing design for a page that looks correct.
+
+**Also added:** `unscopedGuid` in `episodeKey.ts`. Stored `externalId`s may
+carry the `pt-show:<id>::` prefix, and `EpisodeDetail.guid` should be the
+feed's own guid. It shares `SHOW_SCOPE` with the hashing, so the two cannot
+disagree about what a prefix is.
+
+**Verified** against a scratch Postgres with migrations applied and a seeded
+show and episode:
+
+- a show-scoped `externalId` hashes to the same route key as the raw guid
+- the nested `podcast: { externalId }` filter returns the row
+- every mapped field is present, `publishedAt` is a `Date` and `toISOString()`
+  works
+- an invented key matches nothing rather than falling onto another row
+- an unknown show returns nothing
+
+`npx tsc --noEmit` and `npm run lint` clean; `next build` compiles.
+
+**Not reproduced end to end.** Apple's API is unreachable from this container,
+so the feed leg returns `unavailable` here and the fallback cannot be exercised
+through the real page. Worth clicking that Next listening tile once it deploys.
+
+**Open question for Sasha:** the row is only there because someone interacted
+with the episode. An episode that left the feed and that nobody here ever
+touched still 404s, correctly — there is nothing to show.
+
+
 ### 2026-12-21 — An empty state for the reviews section
 
 - **Branch:** `main`

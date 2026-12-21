@@ -1,5 +1,6 @@
 import { lookupPodcast, fetchPodcastFeed, searchEpisodes, FeedFetchError } from "./podcastApi";
-import { episodeKeyFromGuid } from "./episodeKey";
+import { episodeKeyFromGuid, unscopedGuid } from "./episodeKey";
+import { db } from "./db";
 import { feedTextToPlain } from "./feedText";
 import { cache } from "react";
 
@@ -243,7 +244,91 @@ async function withRetry<T>(attempt: () => Promise<T>): Promise<T | null> {
 /** Shared by `generateMetadata` and the page within one request; see `getPodcastDetail`. */
 export const getEpisodeDetail = cache(loadEpisodeDetail);
 
+/**
+ * The feed first, then whatever this site already stored.
+ *
+ * **Only a `not-found` falls through.** That is the feed giving a real answer:
+ * it loaded, and this episode is not in it. `unavailable` means an outage, and
+ * the right response to an outage is the retry the error page invites — not a
+ * page quietly built from older data with nothing to say it is older.
+ */
 async function loadEpisodeDetail(podcastId: string, episodeKey: string): Promise<EpisodeLookup> {
+  const fromFeed = await episodeFromFeed(podcastId, episodeKey);
+  if (fromFeed.status !== "not-found") return fromFeed;
+  return episodeFromDatabase(podcastId, episodeKey);
+}
+
+/**
+ * The episode as Podtracker stored it, for when the feed can no longer produce
+ * it.
+ *
+ * **Why this exists.** Episode pages are built from the live RSS feed, so an
+ * episode that leaves the feed left the site with it — including one somebody
+ * here rated, reviewed or queued. Plenty of shows publish only their recent
+ * episodes, and a subscriber-only show is paywalled outright. Reported
+ * 2026-12-21: an episode added to Next listening 404'd from its own tile,
+ * while its title, artwork and description sat in the `Episode` table the
+ * whole time.
+ *
+ * `recoverFromHint` below already covered part of this, but only for a link
+ * carrying `?t=` — which Podtracker's own search produces and nothing else
+ * does. A link from a list, the diary or Next listening has no hint, so it had
+ * no recovery at all.
+ *
+ * **It can only keep a page that was already real.** The row has to exist and
+ * its guid has to hash to the key in the URL, so this cannot conjure a page
+ * for an invented id.
+ *
+ * **Neighbours come back null on purpose.** Previous and Next are the feed's
+ * ordering; these rows are whichever episodes somebody happened to touch, so
+ * guessing from them would point at the wrong episodes.
+ */
+async function episodeFromDatabase(podcastId: string, episodeKey: string): Promise<EpisodeLookup> {
+  try {
+    const rows = await db.episode.findMany({
+      where: { podcast: { externalId: podcastId }, externalId: { not: null } },
+      select: {
+        externalId: true,
+        title: true,
+        description: true,
+        coverUrl: true,
+        durationSeconds: true,
+        publishedAt: true,
+        podcast: { select: { title: true, coverUrl: true } },
+      },
+      // The route key is a hash, so the only way to match is to hash each row.
+      // This table holds just the episodes somebody here interacted with, so
+      // it stays small for a long while; the cap is a bound, not a budget.
+      take: 1000,
+    });
+
+    const row = rows.find((e) => e.externalId && episodeKeyFromGuid(e.externalId) === episodeKey);
+    if (!row?.externalId) return { status: "not-found" };
+
+    return {
+      status: "ok",
+      episode: {
+        id: episodeKey,
+        guid: unscopedGuid(row.externalId),
+        podcastId,
+        podcastTitle: row.podcast.title,
+        title: row.title,
+        date: formatDate(row.publishedAt.toISOString()),
+        duration: formatDuration(row.durationSeconds),
+        coverUrl: row.coverUrl ?? row.podcast.coverUrl ?? "",
+        description: summaryOnly(row.description),
+        previousId: null,
+        nextId: null,
+      },
+    };
+  } catch {
+    // A database that cannot answer is no worse than the feed that already
+    // said no. This is a second opinion, not a route anything depends on.
+    return { status: "not-found" };
+  }
+}
+
+async function episodeFromFeed(podcastId: string, episodeKey: string): Promise<EpisodeLookup> {
   // Legacy slug ids ("jre", "modern-wisdom") are not iTunes ids and have no
   // feed behind them. Genuinely nothing to find, so not a retry case.
   if (!/^\d+$/.test(podcastId)) return { status: "not-found" };

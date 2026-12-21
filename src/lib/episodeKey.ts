@@ -45,6 +45,15 @@ export function showScopedGuid(showExternalId: string, guid: string): string {
 }
 
 /**
+ * The feed's own guid, with any scoping prefix removed — what a stored
+ * `Episode.externalId` meant before it was namespaced. Uses the same pattern
+ * as the hashing above, so the two can never disagree about what a prefix is.
+ */
+export function unscopedGuid(storedId: string): string {
+  return storedId.replace(SHOW_SCOPE, "");
+}
+
+/**
  * The route for an episode, built from the ids the routes actually use.
  *
  * **Four separate pages got this wrong the same way** — the review page, the
