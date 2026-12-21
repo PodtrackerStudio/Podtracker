@@ -17,7 +17,8 @@
     "env:from-clipboard": "node scripts/env-from-clipboard.mjs",
     "discord:register": "node --env-file=.env scripts/discord-register.mjs",
     "check:indexnow": "node scripts/check-indexnow.mjs",
-    "check:visits": "node scripts/check-visits.mjs"
+    "check:visits": "node scripts/check-visits.mjs",
+    "check:episodes": "tsx scripts/check-episodes.mts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",

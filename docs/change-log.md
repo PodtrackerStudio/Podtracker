@@ -71,6 +71,91 @@ rejected. This is the part that saves the most time later.
 
 ## Entries
 
+### 2026-12-21 — `npm run check:episodes`: which stored episodes have left their feeds
+
+- **Branch:** `main`
+- **Requested by:** Sasha — follow-up to the episode-404 fix below. He asked why
+  it happened and "what other episodes could potentially be hidden", then asked
+  for the script.
+- **Status:** Complete, with one caveat: the feed-fetching half has never been
+  run against a real feed, because `itunes.apple.com` and podcast hosts are
+  unreachable from the container this was written in.
+
+**What changed**
+
+- New read-only diagnostic, `scripts/check-episodes.mts`, in the same family as
+  `check:db` / `check:env` / `check:indexnow` / `check:visits`. It reads every
+  `Episode` row with its show's `externalId`, groups by show, then for each show
+  resolves the feed through `lookupPodcast` and `fetchPodcastFeed` and reports
+  which stored episodes the feed can no longer produce a page for.
+- It separates two outcomes, which is the point of it:
+  - **No longer in their feed** — ordinary truncation, or a paywalled back
+    catalogue. These render from the stored row (see the entry below).
+  - **Still published, under a different guid** — the key is gone but the title
+    is still in the feed, so the show changed its episode ids. Those episodes
+    now exist twice as far as this site is concerned: the stored copy holding
+    the existing ratings, and the feed's copy at a new URL collecting its own.
+    Nothing is broken and nothing merges them.
+- A show whose feed cannot be read is reported under **Could not check** and
+  counted neither way. iTunes failing and the feed host failing are reported
+  separately, because only the first is worth an immediate retry.
+- First `.mts` script in the repo, so it can import the real
+  `episodeKeyFromGuid` rather than reimplementing the hash — drift there would
+  make the whole report silently wrong. `tsx` was already a devDependency and
+  `**/*.mts` was already in `tsconfig.json`'s `include`.
+
+**Files touched**
+
+| File | Change |
+| --- | --- |
+| `scripts/check-episodes.mts` | Added — the diagnostic. |
+| `package.json` | Modified — added `"check:episodes": "tsx scripts/check-episodes.mts"`. |
+
+**Why**
+
+The 404 below was fixed blind: the fallback renders those pages again, but
+nobody knew whether it was rescuing one episode or fifty, or which shows cause
+it. This answers that, and keeps answering it as the catalogue grows.
+
+The comparison deliberately matches on the **route key**, not the raw guid: a
+stored `externalId` may be show-scoped (`pt-show:<id>::<guid>`) while the feed
+carries the bare guid, and `episodeKeyFromGuid` reconciles the two. A "present"
+verdict therefore means exactly "the episode page's feed path will find this" —
+it is the same comparison `episodeDetail.ts:379` makes.
+
+Shows are processed one at a time on purpose. Feeds are huge (JRE's carries
+~2,700 episodes, ~3.5s to parse, single-threaded so they queue), so concurrency
+buys nothing and hammers feed hosts.
+
+**Verification**
+
+`compareWithFeed` and `normaliseTitle` are exported and covered by a throwaway
+test of 15 assertions, all passing: a show-scoped stored id matching the feed's
+bare guid; present / gone / renamed each reached; renamed surviving punctuation
+and case drift in a title; duplicate feed titles not masking a real key match;
+empty feed and empty input; verdict order and per-episode identity preserved.
+
+That test caught a real bug before commit: titles that normalise to nothing
+("!!!", "—", an empty title) all collapsed to `""` and matched each other, so
+two unrelated episodes would have been reported as one episode renamed. Empty
+normalised titles are now excluded from the match.
+
+Run end to end against a scratch Postgres with migrations applied: the empty
+database, and seeded shows whose feeds were unreachable — which confirmed the
+important safety property, that an unreadable feed does **not** count its
+episodes as missing.
+
+**Follow-ups**
+
+- The feed-fetching half is unproven against a real feed. The first real run is
+  Sasha's, and the output should be sanity-checked against a show he knows —
+  `/podcast/1537788786` in particular, the one that 404'd, which this should
+  explain.
+- Nothing in it is remedial. If the **renamed** section ever has entries, the
+  question of what to do about a split episode is open and undecided.
+
+---
+
 ### 2026-12-21 — An episode that left its feed no longer 404s
 
 - **Branch:** `main`
