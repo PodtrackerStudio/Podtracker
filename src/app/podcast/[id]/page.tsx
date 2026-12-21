@@ -425,14 +425,25 @@ export default async function PodcastPage({ params }: { params: Promise<{ id: st
             This replaced a hardcoded array of three invented people whose
             review text nobody wrote. The flag being false is the only reason
             that never shipped. */}
-        {reviews.length > 0 && (
-          <>
-            <hr className="divider" />
+        {/* **The section renders even with nothing in it**, unlike the rest of
+            the page. A visitor arriving from a search lands here knowing only
+            what the show is; with the section hidden, "nobody has reviewed
+            this yet" and "this site has no reviews" look exactly the same, and
+            the one person who might write the first one is never asked. The
+            ratings block beside the cover has worked this way all along — this
+            matches it, in the same muted line. */}
+        <>
+          <hr className="divider" />
 
-            <section>
-              <h2 className={styles.sectionTitle}>
-                {reviews.length === 1 ? "Review" : "Popular reviews"}
-              </h2>
+          <section>
+            <h2 className={styles.sectionTitle}>
+              {reviews.length === 0 ? "Reviews" : reviews.length === 1 ? "Review" : "Popular reviews"}
+            </h2>
+            {reviews.length === 0 ? (
+              <p className={styles.noReviewsYet}>
+                No reviews yet — <strong>tell people which episodes are worth their time.</strong>
+              </p>
+            ) : (
               <div className={styles.reviewsList}>
                 {reviews.map((r) => (
                   <div className={styles.reviewCard} key={r.id}>
@@ -476,9 +487,9 @@ export default async function PodcastPage({ params }: { params: Promise<{ id: st
                   </div>
                 ))}
               </div>
-            </section>
-          </>
-        )}
+            )}
+          </section>
+        </>
 
         {/* Gated on there being a list, like everything else on this page now. */}
         {featuringLists.length > 0 && (

@@ -384,14 +384,21 @@ export default async function EpisodePage({
         {/* Real reviews of this episode, gated on there being any rather than
             on HAS_COMMUNITY_DATA — see the show page. Replaced three invented
             people whose review text nobody wrote. */}
-        {reviews.length > 0 && (
-          <>
-            <hr className="divider" />
+        {/* Renders empty too — same reasoning as the show page: a hidden
+            section makes "nobody has reviewed this yet" and "this site has no
+            reviews" indistinguishable to someone who arrived from a search. */}
+        <>
+          <hr className="divider" />
 
-            <section>
-              <h2 className={styles.sectionTitle}>
-                {reviews.length === 1 ? "Review" : "Popular reviews"}
-              </h2>
+          <section>
+            <h2 className={styles.sectionTitle}>
+              {reviews.length === 0 ? "Reviews" : reviews.length === 1 ? "Review" : "Popular reviews"}
+            </h2>
+            {reviews.length === 0 ? (
+              <p className={styles.noReviewsYet}>
+                No reviews yet — <strong>say whether this one&rsquo;s worth the listen.</strong>
+              </p>
+            ) : (
               <div className={styles.reviewsList}>
                 {reviews.map((r) => (
                   <div className={styles.reviewCard} key={r.id}>
@@ -413,9 +420,9 @@ export default async function EpisodePage({
                   </div>
                 ))}
               </div>
-            </section>
-          </>
-        )}
+            )}
+          </section>
+        </>
 
         {HAS_COMMUNITY_DATA && (
           <>

@@ -71,6 +71,67 @@ rejected. This is the part that saves the most time later.
 
 ## Entries
 
+### 2026-12-21 — An empty state for the reviews section
+
+- **Branch:** `main`
+- **Requested by:** Sasha, asking how to make the site feel inhabited before it
+  has users, and picking the warmer of three copy options I drafted.
+- **Status:** Shipped. **Not rendered in a browser** — see Verified below.
+
+Show and episode pages hid the reviews section entirely when a show had none.
+For someone arriving from a search — which is nearly everyone, since Google
+sends people to a leaf page and not the homepage — "nobody has reviewed this
+yet" and "this site has no reviews" looked identical, and the one visitor who
+might write the first one was never asked.
+
+The section now always renders. Empty, it reads:
+
+- **Show:** No reviews yet — **tell people which episodes are worth their time.**
+- **Episode:** No reviews yet — **say whether this one's worth the listen.**
+
+The heading becomes "Reviews" when empty; "Popular reviews" over nothing
+claims a ranking that is not happening, the same objection already recorded
+against "Popular Lists" further down the show page.
+
+**A correction to what I first told Sasha.** I said ten sections render nothing
+when empty, having grepped for the `length > 0 &&` branches without checking
+for the matching `=== 0` ones. Most of them already have empty states —
+ratings on both pages, the episode list, top-rated, and five of the profile
+tabs. **Reviews was the real gap**, and the only one worth closing. The scope
+went from ten sections to two on that finding.
+
+**Deliberately left hidden**
+
+- **Friends' activity**, on both pages. It is per-viewer, and both pages are
+  served to signed-out visitors from `/cached/[...path]`. A line saying
+  "nobody you follow has rated this" would be **baked into the cached copy and
+  shown to everyone**, which is precisely the hazard CLAUDE.md warns about for
+  covered pages. Hidden is correct here.
+- **"Lists featuring this show"**, both places. The show page would then carry
+  three empty notices in a row — ratings, reviews, lists — and a page that
+  says "nothing here" three times reads worse than one that says it once. Say
+  the word and it is two more lines.
+- **Home's Trending reviews.** Home already has a designed fallback (Popular
+  podcasts) so it is never empty, and it is signed-in only, so it is not what a
+  search visitor sees.
+
+**Styling** reuses `.noRatingsYet`'s values exactly — same muted 14px, same
+centred alignment every empty state on this site uses — rather than inventing
+a treatment. The two can appear on one page, and an empty state that shouts is
+worse than the silence it replaced.
+
+**Verified:** `npx tsc --noEmit` and `npm run lint` clean (the two pre-existing
+`<img>` warnings in `SiteNav.tsx`), and `next build` compiles. **Not seen
+rendered.** A show page needs Apple's API for its feed and that host is
+unreachable from this container, so the empty branch has not been looked at in
+a browser. Worth a glance at any show nobody has reviewed.
+
+**Container note:** this session was given a new container that checked out
+`claude/change-log-documentation-mr4x5v` at `e9e5482`, 50 commits behind
+`origin/main`, which meant the stale August CLAUDE.md was loaded. Moved back
+onto `main`; nothing was lost, everything had been pushed.
+
+
 ### 2026-12-18 — SEO audit of three suggestions; one real bug fixed
 
 - **Branch:** `main`

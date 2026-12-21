@@ -930,6 +930,22 @@
   color: var(--text);
 }
 
+/* The reviews section with nothing in it. Deliberately the same muted line as
+   .noRatingsYet above rather than a new treatment — the two can appear on one
+   page, and an empty state that shouts is worse than the silence it replaced.
+   Centred because every empty state on this site is (see Following). */
+.noReviewsYet {
+  margin: 0;
+  text-align: center;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+.noReviewsYet strong {
+  font-weight: 700;
+  color: var(--text);
+}
+
 /* ── HOVER NAME ──
    The site's existing tooltip, copied from profile.module.css (the ratings
    bars and the diary calendar already use it) rather than drawn fresh, so a

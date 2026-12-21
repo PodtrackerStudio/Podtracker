@@ -670,6 +670,20 @@
   color: var(--text);
 }
 
+/* Copied verbatim from podcast.module.css, like the friends' strip below it:
+   one look across both pages. If that one changes, change this with it. */
+.noReviewsYet {
+  margin: 0;
+  text-align: center;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+.noReviewsYet strong {
+  font-weight: 700;
+  color: var(--text);
+}
+
 /* ── FRIENDS' ACTIVITY ──
    The same strip as the show page, so the values below are copied verbatim
    from podcast.module.css rather than re-chosen: one frame, one look. If the
