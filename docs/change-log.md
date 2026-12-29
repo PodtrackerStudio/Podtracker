@@ -76,7 +76,8 @@ rejected. This is the part that saves the most time later.
 - **Branch:** `upgrade-next-16.5.3`
 - **Requested by:** Phillip — upgrade to the latest patched 16.x (16.5.2 or
   later) on a branch, build and test; later the same day, deploy if they pass.
-- **Status:** Complete. Merged to `main`, which is what deploys it.
+- **Status:** Complete on the branch, and Vercel's preview build passes. It goes
+  live when the branch is merged to `main`; check there for whether it has been.
 
 **What changed**
 
