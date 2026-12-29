@@ -71,6 +71,55 @@ rejected. This is the part that saves the most time later.
 
 ## Entries
 
+### 2026-12-29 — Next.js 16.4.6 → 16.5.3 (security fixes)
+
+- **Branch:** `upgrade-next-16.5.3`
+- **Requested by:** Phillip — upgrade to the latest patched 16.x (16.5.2 or
+  later) on a branch, build and test, and do not deploy until told to.
+- **Status:** Complete on the branch. **Not pushed, not merged, not deployed.**
+
+**What changed**
+
+- `next` and `eslint-config-next` to `^16.5.3`. 16.5.2 is the release with the
+  security fixes (five high, three moderate advisories); 16.5.3 is bug fixes on
+  top of it.
+- The lockfile also moves what those two pull in: `sharp` 0.35.6,
+  `@swc/helpers` 0.5.24, the new `@next/safe-image-optimization`, and `fastq`
+  1.20.5 (dev only, under the lint config). React stays at 19.2.4.
+- No application code or config changed. The one option 16.5 removed,
+  `experimental.lockDistDir`, was never used here.
+
+**Files touched**
+
+| File | Change |
+| --- | --- |
+| `package.json` | Modified — the two version ranges. |
+| `package-lock.json` | Modified — as above. |
+| `CLAUDE.md` | Modified — the version in the Stack line, which still said 16.4.3. |
+
+**Why**
+
+Checked by running the same things on 16.4.6 and 16.5.3: `tsc --noEmit`, lint
+(same two existing `SiteNav.tsx` warnings) and `next build` pass on both with the
+same route table. `next start` gave the same status, cache and frame headers for
+19 signed-out requests, including MISS then HIT on the cached pages and no cached
+copy for a request carrying an `sb-…-auth-token` cookie. There is no automated
+test suite. Signed-in pages, logging, uploads and donations were not exercised.
+
+The first build failed before the upgrade, on 16.4.6: the generated Prisma
+client on this machine was out of date, giving type errors in
+`src/lib/notifications.ts`. `npx prisma generate` fixes it; `npm install` runs it.
+
+**Follow-ups**
+
+- Push and merge when Phillip says so. Pushing the branch makes Vercel build a
+  preview; merging to `main` deploys to production.
+- `npm audit --omit=dev` reports the same five findings before and after, none in
+  Next: `cross-spawn` (fixable with `npm audit fix`), and `effect` and `mysql2`
+  under the Prisma CLI, whose suggested fix is Prisma 8. Left alone.
+- 16.5's `next dev` re-syncs its managed blocks in `AGENTS.md` on every start, so
+  that file may show up as changed.
+
 ### 2026-12-21 — `npm run check:episodes`: which stored episodes have left their feeds
 
 - **Branch:** `main`
