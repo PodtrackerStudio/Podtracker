@@ -75,8 +75,8 @@ rejected. This is the part that saves the most time later.
 
 - **Branch:** `upgrade-next-16.5.3`
 - **Requested by:** Phillip — upgrade to the latest patched 16.x (16.5.2 or
-  later) on a branch, build and test, and do not deploy until told to.
-- **Status:** Complete on the branch. **Not pushed, not merged, not deployed.**
+  later) on a branch, build and test; later the same day, deploy if they pass.
+- **Status:** Complete. Merged to `main`, which is what deploys it.
 
 **What changed**
 
@@ -103,8 +103,11 @@ Checked by running the same things on 16.4.6 and 16.5.3: `tsc --noEmit`, lint
 (same two existing `SiteNav.tsx` warnings) and `next build` pass on both with the
 same route table. `next start` gave the same status, cache and frame headers for
 19 signed-out requests, including MISS then HIT on the cached pages and no cached
-copy for a request carrying an `sb-…-auth-token` cookie. There is no automated
-test suite. Signed-in pages, logging, uploads and donations were not exercised.
+copy for a request carrying an `sb-…-auth-token` cookie. Before merging,
+typecheck, lint and build were repeated from a clean `npm ci`, and 33 signed-out requests to `next start`
+(an episode page included) returned the same status codes as the live site.
+Unauthenticated POSTs to log, rate, favorites and lists still get 401. There is no
+automated test suite. Signed-in pages, logging, uploads and donations were not exercised.
 
 The first build failed before the upgrade, on 16.4.6: the generated Prisma
 client on this machine was out of date, giving type errors in
@@ -112,8 +115,6 @@ client on this machine was out of date, giving type errors in
 
 **Follow-ups**
 
-- Push and merge when Phillip says so. Pushing the branch makes Vercel build a
-  preview; merging to `main` deploys to production.
 - `npm audit --omit=dev` reports the same five findings before and after, none in
   Next: `cross-spawn` (fixable with `npm audit fix`), and `effect` and `mysql2`
   under the Prisma CLI, whose suggested fix is Prisma 8. Left alone.
